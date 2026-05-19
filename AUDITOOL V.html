@@ -1,0 +1,2812 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard de Auditoría - Equipos Móviles</title>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.3.2/papaparse.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.0.0"></script>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
+
+    <style>
+        /* --- VARIABLES CSS --- */ 
+        :root {
+            --primary-color: #dc2626;
+            --bg-body: #f8fafc;
+            --surface-white: #ffffff;
+            --text-main: #0f172a;
+            --text-muted: #64748b;
+            --border-color: #e2e8f0;
+            --success-color: #10b981;
+            --success-bg: #ecfdf5;
+            --danger-color: #ef4444;
+            --danger-bg: #fef2f2;
+            --warning-color: #d97706;
+            --warning-bg: #fff7ed;
+            --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1);
+            --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.2), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+        }
+
+        /* --- ESTILOS GENERALES --- */
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg-body);
+            color: var(--text-main);
+            padding: 40px 20px;
+            max-width: 1400px;
+            margin: 0 auto;
+            padding-bottom: 80px; 
+            overflow-x: hidden; 
+        }
+
+        h1 {
+            text-align: center;
+            margin-bottom: 0.5rem;
+            color: var(--text-main);
+            font-weight: 800;
+            letter-spacing: -0.5px;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: var(--text-muted);
+            margin-bottom: 2rem;
+            font-size: 1.1rem;
+        }
+
+        .watermark-alpha {
+            position: fixed;
+            top: 15px;
+            right: 20px;
+            font-size: 0.9rem;
+            font-weight: 700;
+            color: #94a3b8;
+            opacity: 0.4;
+            pointer-events: none;
+            border: 1px solid #cbd5e1;
+            padding: 2px 8px;
+            border-radius: 4px;
+        }
+
+        /* --- WIDGET FLOTANTE --- */
+        .floating-widget-container {
+            position: fixed;
+            bottom: 30px; 
+            right: 30px;
+            z-index: 9999;
+            display: none; 
+            touch-action: none; 
+            user-select: none;
+        }
+
+        .floating-widget-container.snap-transition {
+            transition: top 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275), 
+                        left 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        .fab-button {
+            width: 60px;
+            height: 60px;
+            background-color: #f59e0b;
+            border-radius: 50%;
+            box-shadow: var(--shadow-lg);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            cursor: grab;
+            position: relative;
+            border: 2px solid #000000;
+            transition: transform 0.2s;
+        }
+
+        .fab-button:active {
+            cursor: grabbing;
+            transform: scale(0.95);
+        }
+
+        .fab-icon {
+            font-size: 1.8rem;
+            pointer-events: none;
+        }
+
+        .badge-count {
+            position: absolute;
+            top: -5px;
+            right: -5px;
+            background-color: #dc2626;
+            color: white;
+            font-size: 0.75rem;
+            font-weight: 800;
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            border: 2px solid white;
+            pointer-events: none;
+        }
+
+        /* --- POPUP INTELIGENTE --- */
+        .alert-popup {
+            position: absolute;
+            background: white;
+            width: 300px;
+            max-width: 85vw; 
+            max-height: 400px;
+            border-radius: 12px;
+            box-shadow: var(--shadow-lg);
+            border: 1px solid #e2e8f0;
+            display: none; 
+            flex-direction: column;
+            overflow: hidden;
+            opacity: 0;
+            transition: opacity 0.2s;
+        }
+
+        .alert-popup.open {
+            display: flex;
+            opacity: 1;
+        }
+
+        .orient-down-right { top: 75px; left: 0; transform-origin: top left; }
+        .orient-down-left { top: 75px; right: 0; transform-origin: top right; }
+        .orient-up-right { bottom: 75px; left: 0; transform-origin: bottom left; }
+        .orient-up-left { bottom: 75px; right: 0; transform-origin: bottom right; }
+
+        .popup-header {
+            background: #fff7ed;
+            padding: 12px 15px;
+            border-bottom: 1px solid #fed7aa;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-shrink: 0;
+        }
+
+        .popup-title {
+            font-weight: 700;
+            color: #9a3412;
+            font-size: 0.9rem;
+        }
+
+        .close-popup {
+            cursor: pointer;
+            font-size: 1.2rem;
+            color: #9a3412;
+            opacity: 0.7;
+            padding: 0 5px;
+        }
+
+        .popup-content {
+            padding: 0;
+            overflow-y: auto;
+            max-height: 300px;
+        }
+
+        .popup-list {
+            list-style: none;
+            margin: 0;
+            padding: 0;
+        }
+
+        .popup-list li {
+            padding: 10px 15px;
+            border-bottom: 1px solid #f1f5f9;
+            font-size: 0.85rem;
+            color: #334155;
+            line-height: 1.4;
+            white-space: normal;
+            word-wrap: break-word;
+            overflow-wrap: anywhere; 
+        }
+
+        .popup-list li:hover {
+            background-color: #fafaf9;
+        }
+
+        /* --- RESTO DE ESTILOS --- */
+        .upload-container {
+            background: var(--surface-white);
+            max-width: 800px;
+            margin: 0 auto 2rem auto;
+            padding: 2rem;
+            border-radius: 12px;
+            box-shadow: var(--shadow-md);
+            text-align: center;
+            border: 2px dashed #cbd5e1;
+            transition: all 0.3s ease;
+        }
+
+        .upload-container:hover {
+            border-color: var(--primary-color);
+        }
+
+        .mode-switch-container {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 15px;
+            margin-bottom: 25px;
+            background: #f1f5f9;
+            padding: 10px 20px;
+            border-radius: 30px;
+            width: fit-content;
+            margin: 0 auto 25px auto;
+            border: 1px solid #e2e8f0;
+        }
+
+        .mode-label {
+            font-weight: 700;
+            color: var(--text-muted);
+            font-size: 0.85rem;
+            transition: 0.3s;
+        }
+
+        .mode-label.active {
+            color: var(--text-main);
+        }
+
+        /* Switch Toggle */
+        .switch {
+            position: relative;
+            display: inline-block;
+            width: 44px;
+            height: 24px;
+        }
+
+        .switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+
+        .slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: #cbd5e1;
+            transition: .4s;
+            border-radius: 24px;
+        }
+
+        .slider:before {
+            position: absolute;
+            content: "";
+            height: 18px;
+            width: 18px;
+            left: 3px;
+            bottom: 3px;
+            background-color: white;
+            transition: .4s;
+            border-radius: 50%;
+        }
+
+        input:checked+.slider {
+            background-color: var(--primary-color);
+        }
+
+        input:checked+.slider:before {
+            transform: translateX(20px);
+        }
+
+        .file-input-group {
+            margin-top: 15px;
+            text-align: left;
+        }
+
+        .file-label {
+            display: block;
+            font-weight: 600;
+            margin-bottom: 5px;
+            color: var(--text-main);
+            font-size: 0.9rem;
+        }
+
+        input[type="file"] {
+            width: 100%;
+            padding: 8px;
+            background: #f8fafc;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+
+        /* --- BOTONES DE ACCIÓN --- */
+        .action-btn {
+            background-color: var(--text-main);
+            color: white;
+            padding: 10px 20px;
+            border-radius: 6px;
+            border: none;
+            font-weight: 600;
+            cursor: pointer;
+            transition: 0.2s;
+            margin-top: 15px;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .action-btn:hover {
+            background-color: #334155;
+            transform: translateY(-1px);
+        }
+
+        .action-btn.export {
+            background-color: #059669;
+        }
+
+        .action-btn.export:hover {
+            background-color: #047857;
+        }
+
+        .action-btn.active-filter {
+            box-shadow: inset 0 3px 5px rgba(0, 0, 0, 0.3);
+            filter: brightness(85%);
+            transform: translateY(1px);
+            border: 2px solid rgba(255, 255, 255, 0.4);
+        }
+
+        /* --- GRID DEL DASHBOARD --- */
+        .dashboard-grid {
+            display: none;
+            grid-template-columns: 1fr 2fr;
+            gap: 1.5rem;
+            margin-bottom: 2rem;
+            animation: fadeIn 0.5s ease;
+        }
+
+        @media (max-width: 900px) {
+            .dashboard-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .card {
+            background: var(--surface-white);
+            border-radius: 12px;
+            padding: 1.5rem;
+            box-shadow: var(--shadow-md);
+            border: 1px solid var(--border-color);
+            display: flex;
+            flex-direction: column;
+            position: relative;
+        }
+
+        /* --- GRÁFICOS Y ESTADÍSTICAS --- */
+        .chart-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1rem;
+        }
+
+        .chart-title {
+            font-weight: 700;
+            color: var(--text-main);
+            font-size: 1rem;
+        }
+
+        .toggle-mini {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.8rem;
+            color: var(--text-muted);
+        }
+
+        .reset-btn {
+            display: none;
+            font-size: 0.7rem;
+            padding: 4px 10px;
+            background: var(--text-muted);
+            color: white;
+            border-radius: 12px;
+            cursor: pointer;
+            border: none;
+        }
+
+        .reset-btn:hover {
+            background: var(--text-main);
+        }
+
+        .chart-container {
+            position: relative;
+            height: 220px;
+            display: flex;
+            justify-content: center;
+        }
+
+        .total-display {
+            text-align: center;
+            margin-top: 1rem;
+            padding-top: 1rem;
+            border-top: 1px solid #f1f5f9;
+        }
+
+        .stats-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 8px;
+            margin-top: 10px;
+        }
+
+        .stat-card {
+            padding: 10px;
+            border-radius: 8px;
+            text-align: center;
+        }
+
+        .stat-card.online {
+            background-color: var(--success-bg);
+            border: 1px solid #a7f3d0;
+            color: #059669;
+        }
+
+        .stat-card.offline {
+            background-color: var(--danger-bg);
+            border: 1px solid #fecaca;
+            color: #dc2626;
+        }
+
+        .stat-card.missing {
+            background-color: var(--warning-bg);
+            border: 1px solid #fed7aa;
+            color: #d97706;
+        }
+
+        .stat-label {
+            font-size: 0.6rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            opacity: 0.8;
+        }
+
+        .stat-value {
+            font-size: 1.2rem;
+            font-weight: 800;
+            display: block;
+            margin-top: 2px;
+        }
+
+        /* --- TABLA DE DATOS --- */
+        .table-scroll {
+            overflow-x: auto;
+            max-height: 450px;
+            overflow-y: auto;
+        }
+
+        .stats-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.85rem;
+        }
+
+        .stats-table th {
+            background: #f8fafc;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+            text-align: left;
+            padding: 12px;
+            color: var(--text-muted);
+            font-size: 0.7rem;
+            text-transform: uppercase;
+            border-bottom: 2px solid #e2e8f0;
+        }
+
+        .stats-table td {
+            padding: 10px 12px;
+            border-bottom: 1px solid #f1f5f9;
+        }
+
+        .clickable-row {
+            cursor: pointer;
+            transition: background 0.15s;
+        }
+
+        .clickable-row:hover {
+            background-color: #f1f5f9;
+        }
+
+        .selected-row {
+            background-color: #fee2e2;
+            border-left: 4px solid var(--primary-color);
+        }
+
+        .selected-row td {
+            font-weight: bold;
+            color: #991b1b;
+        }
+
+        /* --- BARRA DE BÚSQUEDA Y FILTROS --- */
+        .search-container {
+            display: none;
+            background: var(--surface-white);
+            padding: 1rem;
+            margin-bottom: 1.5rem;
+            border-radius: 12px;
+            box-shadow: var(--shadow-md);
+            border: 1px solid var(--border-color);
+            gap: 15px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        .search-container.active {
+            display: flex;
+        }
+
+        .search-box {
+            flex: 2;
+            min-width: 200px;
+        }
+
+        input[type="text"],
+        select {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            background: #f8fafc;
+            outline: none;
+            color: var(--text-main);
+            font-size: 0.9rem;
+        }
+
+        input:focus,
+        select:focus {
+            border-color: var(--primary-color);
+            background: white;
+        }
+
+        /* --- SELECTOR SUB-BODEGA --- */
+        #subBodegaSelect {
+            background-color: #fff7ed;
+            border: 1px solid #f59e0b;
+            color: #b45309;
+            font-weight: 700;
+            cursor: pointer;
+            width: auto;
+            min-width: 180px;
+            display: none; /* Se activa con JS */
+            animation: fadeIn 0.3s ease;
+        }
+
+        /* --- ACORDEÓN DE DETALLES --- */
+        .group-container {
+            background: var(--surface-white);
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: var(--shadow-md);
+            margin-bottom: 0.5rem;
+            border: 1px solid var(--border-color);
+            border-left: 4px solid var(--primary-color);
+            transition: all 0.2s ease;
+        }
+
+        .group-header {
+            background: #f8fafc;
+            padding: 12px 15px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.9rem;
+            cursor: pointer;
+            user-select: none;
+            transition: background 0.2s;
+        }
+
+        .group-header:hover {
+            background-color: #f1f5f9;
+        }
+
+        .group-header.active {
+            background-color: #e2e8f0;
+            border-bottom: 1px solid #cbd5e1;
+        }
+
+        .group-content {
+            display: none;
+        }
+
+        .group-content.show {
+            display: block;
+        }
+
+        .chevron {
+            transition: transform 0.2s ease;
+            display: inline-block;
+            margin-right: 8px;
+            font-size: 0.7rem;
+            color: var(--text-muted);
+        }
+
+        .group-header.active .chevron {
+            transform: rotate(90deg);
+        }
+
+        .status-badge {
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-size: 0.65rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            margin-left: 5px;
+        }
+
+        .badge-offline {
+            background: #fef2f2;
+            color: #dc2626;
+            border: 1px solid #fecaca;
+        }
+
+        .badge-missing {
+            background: #fff7ed;
+            color: #d97706;
+            border: 1px solid #fed7aa;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* --- PLACEHOLDER (ESTADO VACÍO) --- */
+        .placeholder-box {
+            text-align: center;
+            padding: 4rem 2rem;
+            color: #94a3b8;
+            border: 2px dashed #e2e8f0;
+            border-radius: 12px;
+            background: #fcfcfc;
+            animation: fadeIn 0.5s ease;
+        }
+
+        .placeholder-icon {
+            font-size: 3rem;
+            margin-bottom: 1rem;
+            opacity: 0.5;
+            display: block;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="watermark-alpha">AUDITOOL V </div>
+
+    <h1>Auditoría de Equipos Móviles</h1>
+    <p class="subtitle">Detección y análisis de dispositivos Fuera de Línea y Faltantes</p>
+
+    <div id="floatingAlertWidget" class="floating-widget-container snap-transition">
+        <div id="alertPopup" class="alert-popup">
+            <div class="popup-header">
+                <span class="popup-title">⚠️ Discrepancias Detectadas</span>
+                <span class="close-popup" onclick="toggleAlertWidget(true)">×</span>
+            </div>
+            <div class="popup-content">
+                <ul id="alertPopupList" class="popup-list">
+                    </ul>
+            </div>
+        </div>
+        <div id="alertFab" class="fab-button" title="Arrastrame o haz clic">
+            <span class="fab-icon">⚠️</span>
+            <span id="alertBadge" class="badge-count">0</span>
+        </div>
+    </div>
+
+    <div class="upload-container">
+        <div class="mode-switch-container">
+            <div class="mode-wrapper" title="Modo Estándar">
+                <span id="labelStandard" class="mode-label active">Modo Estándar</span>
+            </div>
+            
+            <label class="switch" style="cursor: not-allowed; opacity: 0.6;">
+                <input type="checkbox" id="compareModeToggle" disabled>
+                <span class="slider" style="cursor: not-allowed;"></span>
+            </label>
+            
+            <div class="mode-wrapper" title="Próximamente">
+                <span id="labelCompare" class="mode-label" style="color: #94a3b8;">
+                    Modo Comparativo <span style="font-size:0.8em; color:#d97706;">(🚧 En Construcción)</span>
+                </span>
+            </div>
+        </div>
+
+        <div id="singleUploadSection">
+            <p style="color:#64748b; font-size: 0.9rem; margin-bottom: 10px;">Carga el reporte CSV exportado de la consola</p>
+            <input type="file" id="csvFileInput" accept=".csv" />
+        </div>
+
+        <div id="dualUploadSection" style="display:none; text-align: left; max-width: 450px; margin: 0 auto;">
+            <div class="file-input-group">
+                <label class="file-label">1. Inventario Maestro (Base de datos total)</label>
+                <input type="file" id="masterFileInput" accept=".csv" />
+            </div>
+            <div class="file-input-group">
+                <label class="file-label">2. Reporte Actual (Consola/MDM)</label>
+                <input type="file" id="reportFileInput" accept=".csv" />
+            </div>
+            <div style="text-align: center;">
+                <button class="action-btn" onclick="processDualFiles()"><span>🔍 Analizar Diferencias</span></button>
+            </div>
+        </div>
+        <div id="statusMessage" style="margin-top: 15px; font-weight: 600; min-height: 20px; font-size: 0.9rem;"></div>
+    </div>
+
+    <div id="searchPanel" class="search-container">
+        <div style="display:flex; gap:15px; align-items:center;">
+            <div id="btnZonaLopez" onclick="filterByZonaLopez()" title="Ver toda la Zona López" 
+                 style="cursor:pointer; background:#e0f2fe; color:#0369a1; padding:5px 15px; border-radius:6px; font-weight:bold; font-size:0.9rem; border:1px solid #bae6fd; transition: all 0.2s ease; box-shadow: 0 2px 0 #bae6fd;">
+                👤 ERNESTO LOPEZ
+            </div>
+            <div style="flex: 0 0 160px;">
+                <select id="regionSelect" onchange="onRegionChange()" style="cursor:pointer;">
+                    <option value="">🌎 Ver región...</option>
+                </select>
+            </div>
+        </div>
+
+        <div id="textSearchContainer" class="search-box">
+            <input type="text" id="searchInput" placeholder="🔍 Buscar por Usuario, Modelo o Centro..." />
+        </div>
+
+        <div id="typeSelectorContainer" style="display:none; flex: 2; gap: 10px; align-items: center;">
+            
+            <div id="regionFiltersGroup" style="display:flex; gap:10px; align-items:center;">
+                <span style="font-size: 0.85rem; color: #64748b; font-weight: bold;">Filtrar:</span>
+                <button id="btnDist" class="action-btn" onclick="filterByRegionType('DIST')" style="margin-top:0; padding: 10px 15px; background-color:#3b82f6;">
+                    🚛 Distribución
+                </button>
+                <button id="bodegaBtn" class="action-btn" onclick="clickBodegaButton()" style="display:none; margin-top:0; padding: 10px 15px; background-color:#f59e0b;">
+                    🏭 Ver Bodega
+                </button>
+                <button id="btnCob" class="action-btn" onclick="filterByRegionType('COB')" style="margin-top:0; padding: 10px 15px; background-color:#0f0f0e;">
+                    💸 Cobranza
+                </button>
+                <select id="subBodegaSelect" onchange="onSubBodegaChange(this.value)">
+                    <option value="ALL">📂 Ver Todo...</option>
+                </select>
+            </div>
+
+            <div style="margin-left: auto; display: flex; align-items: center; gap: 10px;">
+                <button class="action-btn export" onclick="exportToCSV()" style="margin-top:0; padding: 10px 15px; background-color:#10b981;">
+                    📊 Excel
+                </button>
+                
+                <button class="action-btn export" onclick="exportToPDF()" style="margin-top:0; padding: 10px 15px; background-color:#ef4444;">
+                    📄 PDF
+                </button>
+            
+                <button id="clearFiltersBtn" onclick="resetAppFilters()" class="reset-btn" style="display:none; margin-left:10px; font-size:1.2rem; background:none; color:#94a3b8; border:1px solid #005dcf; padding: 5px 10px;" title="Limpiar Filtros">❌</button>
+            </div>
+        </div>
+    </div>
+
+
+    <div id="dashboardStats" class="dashboard-grid">
+        <div class="card">
+            <div class="chart-header">
+                <span id="chartTitle" class="chart-title">Panorama Global</span>
+                <div class="toggle-mini" id="toggleCentersContainer">
+                    <span>Ver por Centros</span>
+                    <label class="switch" style="transform: scale(0.8);">
+                        <input type="checkbox" id="showCentersToggle" onchange="toggleChartMode()">
+                        <span class="slider"></span>
+                    </label>
+                </div>
+                <button id="resetViewBtn" class="reset-btn" onclick="resetGlobalView()">↺ Volver</button>
+            </div>
+            <div class="chart-container"><canvas id="statusChart"></canvas></div>
+            <div id="totalCounter" class="total-display"></div>
+            <div class="stats-row">
+                <div class="stat-card offline">
+                    <span class="stat-label">Offline (+7 días)</span>
+                    <span id="statOfflineDisplay" class="stat-value">0</span>
+                </div>
+                <div class="stat-card online">
+                    <span class="stat-label">Operativos</span>
+                    <span id="statOnlineDisplay" class="stat-value">0</span>
+                </div>
+                <div class="stat-card missing">
+                    <span class="stat-label">Faltantes</span>
+                    <span id="statMissingDisplay" class="stat-value">0</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="card" style="padding:0; overflow:hidden;">
+            <div style="padding: 1.5rem 1.5rem 0.5rem 1.5rem; background:rgb(100, 114, 194); border-bottom:1px solid #f1f5f9; display:flex; align-items:center; gap:12px;">
+                <h3 style="margin:0; font-size:1rem;">Resumen por Centro</h3>
+                <span id="tableHint" style="font-size:0.75rem; color:#000000; font-weight:normal; display:none; background:#f1f5f9; padding:2px 8px; border-radius:10px;">
+                    Para visualizar nuevamente los centros pulsa nuevamente el centro seleccionado 👇
+                </span>
+            </div>
+            
+            <div class="table-scroll">
+                <table class="stats-table">
+                    <thead>
+                        <tr>
+                            <th>Centro</th>
+                            <th style="text-align:center">Asignados</th>
+                            <th style="text-align:center">Offline</th>
+                            <th style="text-align:center">Online</th>
+                            <th style="text-align:center; color:#d97706">Diferencia</th>
+                            <th style="text-align:center; color:#10b981">% On</th>
+                            <th style="text-align:center; color:#be2a17">% Off</th>
+                        </tr>
+                    </thead>
+                    <tbody id="statsTableBody"></tbody>
+                </table>
+            </div>
+            
+            <div id="resultsArea"></div>
+        </div>
+    </div>
+
+    <script>
+        // --- LOGICA DE ARRASTRE (DRAG & SNAP) ---
+        const widget = document.getElementById('floatingAlertWidget');
+        const fab = document.getElementById('alertFab');
+        let isDragging = false;
+        let hasMoved = false; 
+        let dragStartX, dragStartY;
+        let initialLeft, initialTop;
+
+        fab.addEventListener('mousedown', startDrag);
+        fab.addEventListener('touchstart', startDrag, {passive: false});
+
+        function startDrag(e) {
+            if (e.target.closest('.close-popup')) return; 
+            
+            isDragging = true;
+            hasMoved = false;
+            widget.classList.remove('snap-transition'); 
+
+            const clientX = e.clientX || e.touches[0].clientX;
+            const clientY = e.clientY || e.touches[0].clientY;
+
+            dragStartX = clientX;
+            dragStartY = clientY;
+
+            const rect = widget.getBoundingClientRect();
+            initialLeft = rect.left;
+            initialTop = rect.top;
+
+            widget.style.right = 'auto';
+            widget.style.bottom = 'auto';
+            widget.style.left = initialLeft + 'px';
+            widget.style.top = initialTop + 'px';
+
+            document.addEventListener('mousemove', onDrag);
+            document.addEventListener('touchmove', onDrag, {passive: false});
+            document.addEventListener('mouseup', endDrag);
+            document.addEventListener('touchend', endDrag);
+        }
+
+        function onDrag(e) {
+            if (!isDragging) return;
+            e.preventDefault(); 
+
+            const clientX = e.clientX || e.touches[0].clientX;
+            const clientY = e.clientY || e.touches[0].clientY;
+
+            const deltaX = clientX - dragStartX;
+            const deltaY = clientY - dragStartY;
+
+            if (Math.abs(deltaX) > 5 || Math.abs(deltaY) > 5) hasMoved = true;
+
+            widget.style.left = (initialLeft + deltaX) + 'px';
+            widget.style.top = (initialTop + deltaY) + 'px';
+        }
+
+        function endDrag() {
+            if (!isDragging) return;
+            isDragging = false;
+
+            document.removeEventListener('mousemove', onDrag);
+            document.removeEventListener('touchmove', onDrag);
+            document.removeEventListener('mouseup', endDrag);
+            document.removeEventListener('touchend', endDrag);
+
+            if (hasMoved) {
+                snapToNearestCorner();
+            } else {
+                toggleAlertWidget();
+            }
+        }
+
+        function snapToNearestCorner() {
+            widget.classList.add('snap-transition');
+            
+            const rect = widget.getBoundingClientRect();
+            const winWidth = window.innerWidth;
+            const winHeight = window.innerHeight;
+            
+            const midX = winWidth / 2;
+            const midY = winHeight / 2;
+            
+            const centerX = rect.left + rect.width / 2;
+            const centerY = rect.top + rect.height / 2;
+
+            const margin = 20;
+            let targetX, targetY;
+            let quadrant = "";
+
+            if (centerX < midX) {
+                targetX = margin;
+                quadrant += "left";
+            } else {
+                targetX = winWidth - rect.width - margin;
+                quadrant += "right";
+            }
+
+            if (centerY < midY) {
+                targetY = margin;
+                quadrant = "top-" + quadrant;
+            } else {
+                targetY = winHeight - rect.height - margin;
+                quadrant = "bottom-" + quadrant;
+            }
+
+            widget.style.left = targetX + 'px';
+            widget.style.top = targetY + 'px';
+
+            updatePopupOrientation(quadrant);
+        }
+
+        function updatePopupOrientation(quadrant) {
+            const popup = document.getElementById('alertPopup');
+            popup.className = 'alert-popup'; 
+            
+            if(popup.style.display === 'flex') popup.classList.add('open');
+
+            switch(quadrant) {
+                case 'top-left':
+                    popup.classList.add('orient-down-right');
+                    break;
+                case 'top-right':
+                    popup.classList.add('orient-down-left');
+                    break;
+                case 'bottom-left':
+                    popup.classList.add('orient-up-right');
+                    break;
+                case 'bottom-right':
+                default:
+                    popup.classList.add('orient-up-left');
+                    break;
+            }
+        }
+
+        // --- CONFIGURACIÓN Y DATOS DE CENTROS ---
+        const CENTER_MAPPING = {
+            "151701": "AGCS DISTRIBUCION", "158001": "MZLL DISTRIBUCION", "152701": "CLMA DISTRIBUCION",
+            "159201": "CDGZ DISTRIBUCION", "166801": "ATLN DISTRIBUCION", "153901": "GDLJ DISTRIBUCION I",
+            "153902": "GDLJ DISTRIBUCION II", "348902": "TALA DISTRIBUCION", "151801": "PVLL DISTRIBUCION",
+            
+
+                "150801": "TPIC DISTRIBUCION", 
+                "152401": "SIXC DISTRIBUCION",
+                "TPIC": "SIXC DISTRIBUCION",     
+                "TPIC ": "SIXC DISTRIBUCION",   
+
+            // --- BODEGAS DESGLOSADAS DE TLQP ---
+            "218101": "BOD TLQP - COLGADO I",
+            "218102": "BOD TLQP - COLGADO II",
+            "218103": "BOD TLQP - DOBLADO",
+            "218104": "BOD TLQP - ZAPATERIA",
+            "218105": "BOD TLQP - PICKING ZAPATO",
+            "218106": "BOD TLQP - PICKING COLGADO",
+            "218107": "BOD TLQP - PICKING DOBLADO",
+            "218110": "BOD TLQP - HABILITADO",
+
+            // ---GPLC MEDIA MILLA/RAC
+            "151503": "GPL RAC/MEDIAMILLA",            // ID RAC -> Nombre Nuevo
+            "151002": "GPL RAC/MEDIAMILLA",            // ID Media Milla -> Nombre Nuevo
+            "GPLC": "GPL RAC/MEDIAMILLA",              // Nombre antiguo -> Nombre Nuevo
+            "GPLC DIST RAC": "GPL RAC/MEDIAMILLA",     // Seguridad
+            "GPLC MEDIA MILLA": "GPL RAC/MEDIAMILLA",  
+
+            "200306": "GPLC DISTRIBUCION I", "200307": "GPLC DISTRIBUCION II", 
+            "200321": "GPLC OP EQ TRANSPORTE", "200330": "GPLC OP EQ TRANSPORTE II",
+            "151501": "SALT DISTRIBUCION", "151504": "SALT DISTRIBUCION II",
+            "151001": "DRGO DISTRIBUCION", "165901": "SNPP DISTRIBUCION",
+
+            // --- BODEGAS DESGLOSADAS DE GPLC ---
+            "215802": "BOD GPLC - COLGADO I",
+            "215804": "BOD GPLC - COLGADO II",
+            "215803": "BOD GPLC - DOBLADO",
+            "215801": "BOD GPLC - ZAPATERIA",
+            "215807": "BOD GPLC - PICKING ZAPATO",
+            "215808": "BOD GPLC - PICKING COLGADO",
+            "215809": "BOD GPLC - PICKING DOBLADO",
+            "215811": "BOD GPLC - ENVIO CLIENTES",
+            "215812": "BOD GPLC - HABILITADO",
+
+             // --- BODEGAS DESGLOSADAS DE MTRY ---
+            "215503": "BOD MTRY - COLGADO I",
+            "215505": "BOD MTRY - COLGADO II",
+            "215501": "BOD MTRY - DOBLADO",
+            "215502": "BOD MTRY - ZAPATERIA",
+            "215514": "BOD MTRY - ENVIO CLIENTES",
+            "215513": "BOD MTRY - HABILITADO",
+            "215510": "BOD MTRY - STAFF ROPA",
+            "215511": "BOD MTRY - SORTER",
+            "215512": "BOD MTRY - CALIDAD",
+
+            // ---GDLJ MEDIA MILLA/RAC
+            "153608": "GDL RAC/MEDIAMILLA",            // ID RAC -> Nombre Nuevo
+            "153611": "GDL RAC/MEDIAMILLA",            // ID Media Milla -> Nombre Nuevo
+            "GDLJ": "GDL RAC/MEDIAMILLA",              // Nombre antiguo -> Nombre Nuevo
+            "GDLJ DIST RAC": "GDL RAC/MEDIAMILLA",     // Seguridad
+            "GDLJ MEDIA MILLA": "GDL RAC/MEDIAMILLA",  
+
+            "166802": "LMRN DISTRIBUCION",
+            "200406": "LEON DISTRIBUCION I", "154601": "IRPT DISTRIBUCION", "200408": "LEON DISTRIBUCION II",
+            "152801": "ZMRA DISTRIBUCION", "152501": "LBCA DISTRIBUCION", "159501": "TLQP DISTRIBUCION I",
+            "159502": "TLQP DISTRIBUCION II", "159503": "TLQP DISTRIBUCION III", "152201": "SNLP DISTRIBUCION I",
+            "152202": "SNLP DISTRIBUCION II", "152901": "FLLO DISTRIBUCION", "154401": "ZCTS DISTRIBUCION",
+            "154801": "CDVS DISTRIBUCION","RUTEO DINAMICO TEMP":"154401:",
+            "163401": "DHGO DISTRIBUCION", "165001": "SNLD DISTRIBUCION",
+            "165701": "RVDE DISTRIBUCION", "166901": "MTHL DISTRIBUCION", "169906": "TMZN DISTRIBUCION",
+
+            // ---TMPC MEDIA MILLA/RAC
+            "163002": "TMP RAC/MEDIAMILLA",             // ID RAC -> Nombre Nuevo
+            "TMPC": "TMP RAC/MEDIAMILLA",               // Nombre antiguo -> Nombre Nuevo
+            "TMPC DIST RAC": "TMP RAC/MEDIAMILLA",      // Seguridad
+            "TMPC MEDIA MILLA": "TMPC RAC/MEDIAMILLA",
+
+           // ---ALTM MEDIA MILLA/RAC
+            "168303": "ALTM RAC/MEDIAMILLA",            // ID RAC -> Nombre Nuevo
+            "ALTM": "ALT RAC/MEDIAMILLA",               // Nombre antiguo -> Nombre Nuevo
+            "ALTM DIST RAC": "ALT RAC/MEDIAMILLA",      // Seguridad
+            "ALTM MEDIA MILLA": "ALT RAC/MEDIAMILLA",
+
+             "153401": "TMPC DISTRIBUCION", "153402": "TMPC OP EQ DE TRANSP",
+            "168301": "ALTM DISTRIBUCION", "168302": "ALTM OP EQ DE TRANSP", "168304": "ALTM DISTRIBUCION FORANEO",
+            "158501": "CDMT DSITRIBUCION", "158502":"CDMT OP EQ DE TRANSP",
+            "151601": "CHUA DISTRIBUCION", "156201": "PRRL DISTRIBUCION", "153801": "CDCC DISTRIBUCION", "152301": "DLCS DISTRIBUCION", "169401": "OJNG DISTRIBUCION",
+            "151901": "MNCV DISTRIBUCION", "169501": "SBNA DISTRIBUCION", "161401": "PNGS DISTRIBUCION", "151902": "MNCV DSITRIBUCION FORANEO",
+            "154002":"MTRY DISTRIBUCION II", "154003": "MTRY DISTRIBUCION III", "154004": "MTRY DISTRIBUCION IV", "154009": "MTRY DISTRIBUCION VI",
+            "200333" : "GDLP DISTRIBUCION IV", "200526" : "GDLP DISTRIBUCION I", "200538" : "GDLP DISTRIBUCION III", "200335" : "OP EQ DE TRANSPORTE", "200537" : "GDLP COORDINADOR TRANSP", "15501" : "RYNS DISTRIBUCION", "15503" : "RYNS DISTRIBUCION FORANEO", "15502" : "RYNS DISTRIBUCION RAC", "156601" : "MTMS DISTRIBUCION", "156602" : "MTMS DISTRIBUCION RAC", "156603" : "MTMS DISTRIBUCION FORANEO", "155601" : "NLRD DISTRIBUCION", "155605" : "NLRD DISTRIBUCION FORANEO", "155604" : "NLRD DISTRIBUCION RAC",
+
+        // --- BODEGAS DESGLOSADAS DENTRO DE GDLJ ---
+            "215602": "BOD GDLJ - COLGADO I",
+            "215606": "BOD GDLJ - COLGADO II",
+            "215604": "BOD GDLJ - DOBLADO",
+            "215603": "BOD GDLJ - ZAPATERIA",
+            "215605": "BOD GDLJ - PICKING ZAPATO",
+            "215608": "BOD GDLJ - PICKING DOBLADO",
+
+            // --- BODEGAS DESGLOSADAS DE LEON ---
+            "215302": "BOD LEON - COLGADO I",
+            "215306": "BOD LEON - COLGADO II",
+            "215303": "BOD LEON - DOBLADO",
+            "215301": "BOD LEON - ZAPATERIA",
+            "215304": "BOD LEON - PICKING ZAPATO",
+            "215308": "BOD LEON - PICKING DOBLADO",
+            "215307": "BOD LEON - PICKING COLGADO",
+            "215309": "BOD LEON - JUGUETERIA",
+
+            // --- BODEGAS DESGLOSADAS DE CENTROS ---
+            "215600": "BOD GDII CEDISR",
+            "215601": "BOD LEON CEDISR",
+            "215805": "BOD GPLC CEDISR",
+            "215506": "BOD MTRY CEDISR",
+            "215699": "BOD GDLJ CEDISR" // Fallback ID
+
+        };
+        // --- ASIGNACION DE CENTROS A SU REGION ---
+        const MENU_DATA = {
+            "AGCS": ["151701", "502401", "502402", "541801", "534201"],
+            "CLMA": ["152701", "158001", "159201", "166801", "503401", "507101", "513401", "514601", "528201", "532901"],
+            "GDLJ": ["153901", "153902", "153608", "153611", "348902", "151801", "504701", "504702", "505401", "505402", "547001", "502501", "539901", "507201", "536201", "541501","215602", "215606", "215604", "215603", "215605", "215608", "215699"],
+            "LEON": ["519401","166802","200406","512901", "200408", "154601", "503601", "503602", "503603", "520101", "535401", "526702", "513101", "520201", "506001", "545201","502701",],
+            "SNLP": ["152201", "152202", "152901", "154401", "154801", "163401", "165001", "165701", "166901", "169906", "502901", "502902", "503701", "505701", "506301", "515601", "518001", "524001", "524101", "525001", "527101", "528501", "529401", "532201", "535801", "536001", "540601", "546201", "546401"],
+            "TLQP": ["218101", "218102", "218103", "218104", "218105", "218106", "218107", "218110","159501", "159502", "159503", "152801", "152501", "505501", "518301", "542901", "505601", "519701", "503501", "533301", "514901", "539101", "516701", "512601", "503201", "520701", "215600"],
+            "TPIC": ["150801", "152401", "501201", "501202","517901", "519101","503101"],
+            "GPLC": ["200306", "200307", "200321", "151001", "165901", "151501", "151503", "151504", "151902", "200330"],
+            "CHUA": ["151601", "156201", "153801", "152301", "169401"],
+            "TMPC": ["153401", "153402", "163002", "168301", "168302", "168303", "168304", "158501", "158502"],
+            "MNCV": ["151901", "151902", "161401", "169501"],
+            "MTRY": ["154002", "154003", "154004", "154009"],
+            "GDLP": ["200333", "200538", "200526", "200335", "200537", "155101", "155103", "155102", "156601", "156602", "156603", "155602", "155605", "155604", "155601"],
+
+        };
+        
+        // --- SUB-BODEGAS (LOGICA DE FILTRO) ---
+        const BODEGA_SUBS = {
+            "GDLJ": [ "BOD GDLJ - COLGADO I", "BOD GDLJ - COLGADO II", "BOD GDLJ - DOBLADO", "BOD GDLJ - ZAPATERIA", "BOD GDLJ - PICKING ZAPATO", "BOD GDLJ - PICKING DOBLADO"],
+            
+            "LEON": ["BOD LEON - COLGADO I", "BOD LEON - COLGADO II", "BOD LEON - DOBLADO", "BOD LEON - ZAPATERIA", "BOD LEON - PICKING ZAPATO", "BOD LEON - PICKING DOBLADO", "BOD LEON - PICKING COLGADO", "BOD LEON - JUGUETERIA"],
+
+            "TLQP": [ "BOD TLQP - COLGADO I", "BOD TLQP - COLGADO II", "BOD TLQP - DOBLADO","BOD TLQP - ZAPATERIA", "BOD TLQP - PICKING ZAPATO", "BOD TLQP - PICKING COLGADO", "BOD TLQP - PICKING DOBLADO", "BOD TLQP - HABILITADO"],
+
+            "GPLC": [ "BOD GPLC - COLGADO I", "BOD GPLC - COLGADO II", "BOD GPLC - DOBLADO","BOD GPLC - ZAPATERIA", "BOD GPLC - PICKING ZAPATO", "BOD GPLC - PICKING COLGADO", "BOD GPLC - PICKING DOBLADO", "BOD GPLC - ENVIO CLIENTES", "BOD GPLC - HABILITADO"],
+
+            "MTRY": [ "BOD MTRY - COLGADO I", "BOD MTRY - COLGADO II", "BOD MTRY - DOBLADO","BOD MTRY - ZAPATERIA", "BOD MTRY - PICKING ZAPATO", "BOD MTRY - PICKING COLGADO", "BOD MTTRY - PICKING DOBLADO", "BOD MTRY - ENVIO CLIENTES", "BOD MTRY - HABILITADO","BOD MTRY - CALIDAD", "BOD MTRY - SORTER", "BOD MTRY - STAFF ROPA"],  
+
+        };
+
+        const REGIONES_LOPEZ = ["GPLC", "MTRY", "CHUA","TMPC", "MNCV", "GDLP", "CDJZ"];
+
+        // --- OBJETIVOS (TARGETS) ---
+        const FIXED_TARGETS = {
+            "BOD GDII CEDISR": 244,
+            "BOD LEON CEDISR": 118,
+            "BOD GDLJ CEDISR": 137,
+            "BOD GPLC CEDISR": 134,
+            "BOD MTRY CEDISR": 218,
+
+             // --- AREAS GDLJ  
+            "BOD GDLJ - COLGADO I": 25,
+            "BOD GDLJ - COLGADO II": 15,
+            "BOD GDLJ - DOBLADO": 40,
+            "BOD GDLJ - ZAPATERIA": 25,
+            "BOD GDLJ - PICKING ZAPATO": 20,
+            "BOD GDLJ - PICKING DOBLADO": 12,
+
+            // --- AREAS LEON 
+            "BOD LEON - COLGADO I": 13,
+            "BOD LEON - COLGADO II": 12,
+            "BOD LEON - DOBLADO": 18,
+            "BOD LEON - ZAPATERIA": 20,
+            "BOD LEON - PICKING ZAPATO": 8,
+            "BOD LEON - PICKING DOBLADO": 10,
+            "BOD LEON - PICKING COLGADO": 10,
+            "BOD LEON - JUGUETERIA": 27, 
+
+            // --- AREAS TLAQUEPAQUE
+            "BOD TLQP - COLGADO I": 18,
+            "BOD TLQP - COLGADO II": 24,
+            "BOD TLQP - DOBLADO": 43,
+            "BOD TLQP - ZAPATERIA": 27,
+            "BOD TLQP - PICKING ZAPATO": 18,
+            "BOD TLQP - PICKING COLGADO": 20,
+            "BOD TLQP - PICKING DOBLADO": 24,
+            "BOD TLQP - HABILITADO": 10,
+
+            // --- AREAS GOMEZ PALACIO
+            "BOD GPLC - COLGADO I": 24,
+            "BOD GPLC - COLGADO II": 19,
+            "BOD GPLC - DOBLADO": 35,
+            "BOD GPLC - ZAPATERIA": 20,
+            "BOD GPLC - PICKING ZAPATO": 13,
+            "BOD GPLC - PICKING COLGADO": 7,
+            "BOD GPLC - PICKING DOBLADO": 11,
+            "BOD GPLC - ENVIO CLIENTES": 0,
+            "BOD GPLC - HABILITADO": 11,
+
+            // --- AREAS MONTERREY
+            "BOD MTRY - COLGADO I": 35,
+            "BOD MTRY - COLGADO II": 28,
+            "BOD MTRY - DOBLADO": 60,
+            "BOD MTRY - ZAPATERIA": 39,
+            "BOD MTRY - PICKING ZAPATO": 0,
+            "BOD MTRY - PICKING COLGADO": 0,
+            "BOD MTRY - PICKING DOBLADO": 0,
+            "BOD MTRY - ENVIO CLIENTES": 1,
+            "BOD MTRY - HABILITADO": 0,
+            "BOD MTRY - CALIDAD": 0,
+            "BOD MTRY - SORTER": 23,
+            "BOD MTRY - STAFF ROPA": 19,
+
+
+            // --- AREAS GENERALES
+            "ROPA GDLJ": 71,"CAJAS GDLJ": 34,"MUEBLS GDLJ": 34,"GUADALAJARA SIT": 13,
+            "AGCS DISTRIBUCION": 15,"MZLL DISTRIBUCION": 6,"CLMA DISTRIBUCION": 8,"CDGZ DISTRIBUCION": 8,
+            "ATLN DISTRIBUCION": 3,"GDLJ DISTRIBUCION I": 19,"GDLJ DISTRIBUCION II": 15,"TALA DISTRIBUCION": 4,
+            "PVLL DISTRIBUCION": 12,"GDL RAC/MEDIAMILLA": 4,"LMRN DISTRIBUCION": 5,"LEON DISTRIBUCION I": 16,
+            "IRPT DISTRIBUCION": 7,"LEON DISTRIBUCION II": 9,"ZMRA DISTRIBUCION": 7,"LBCA DISTRIBUCION": 11,
+            "TLQP DISTRIBUCION I": 7,"TLQP DISTRIBUCION II": 7,"TLQP DISTRIBUCION III": 11,"SNLP DISTRIBUCION I": 7,
+            "SNLP DISTRIBUCION II": 5,"FLLO DISTRIBUCION": 6,"ZCTS DISTRIBUCION": 9,"CDVS DISTRIBUCION": 5,
+            "DHGO DISTRIBUCION": 5,"SNLD DISTRIBUCION": 4,"RVDE DISTRIBUCION": 4,"MTHL DISTRIBUCION": 2,
+            "TMZN DISTRIBUCION": 3,"TPIC DISTRIBUCION": 12,"SIXC DISTRIBUCION": 3,
+            
+        };
+
+        const REQUIRED_HEADERS = ["Username", "Last Seen", "Device Platform", "Device Model"];
+        
+
+        // --- VARIABLES DE ESTADO ---
+        let allDevices = [];
+        let filteredDevices = [];
+        let groupedResults = {};
+        let globalGroupsStats = {};
+        let globalOnline = 0,
+            globalOffline = 0,
+            globalMissing = 0;
+        let isComparativeMode = false;
+        let chartInstance = null;
+        let currentSelectedGroup = null;
+        let isViewByCenter = false;
+
+        // --- VARIABLES FILTRO ---
+        let activeGroupFilterList = null;
+        let currentFilterTitle = "";
+
+        // --- INICIALIZACIÓN ---
+        window.addEventListener('DOMContentLoaded', () => {
+            // 1. Obtener el elemento del menú desplegable
+            const regionSelect = document.getElementById('regionSelect');
+
+            // 2. Asegurarnos de que esté vacío y poner la opción por defecto
+            regionSelect.innerHTML = '<option value="">🌎 Ver región...</option>';
+
+            // 3. Recorrer la lista REGIONES_LOPEZ y crear las opciones
+            REGIONES_LOPEZ.forEach(rCode => {
+                const opt = document.createElement('option');
+                opt.value = rCode;      // El valor interno (ej: GDLJ)
+                opt.innerText = rCode; // Lo que ve el usuario (ej: GDLJ)
+                regionSelect.appendChild(opt);
+            });
+            
+            // 4. Inicializar widget flotante (esto mantiene funcional el botón de alerta)
+            updatePopupOrientation("bottom-right");
+        });
+
+        function cleanName(name) {
+            return name ? name.toLowerCase().replace(/\s+/g, '').trim() : "singrupo";
+        }
+
+        const NORMALIZED_TARGETS = {};
+        Object.keys(FIXED_TARGETS).forEach(key => {
+            NORMALIZED_TARGETS[cleanName(key)] = FIXED_TARGETS[key];
+        });
+
+        // --- LÓGICA DE MODO (ESTÁNDAR/COMPARATIVO) ---
+        function toggleUploadMode() {
+            const isChecked = document.getElementById('compareModeToggle').checked;
+            isComparativeMode = isChecked;
+            document.getElementById('labelStandard').classList.toggle('active', !isChecked);
+            document.getElementById('labelCompare').classList.toggle('active', isChecked);
+            document.getElementById('singleUploadSection').style.display = isChecked ? 'none' : 'block';
+            document.getElementById('dualUploadSection').style.display = isChecked ? 'block' : 'none';
+            resetApp();
+        }
+
+        function resetApp() {
+            document.getElementById('dashboardStats').style.display = 'none';
+            document.getElementById('searchPanel').classList.remove('active');
+            document.getElementById('resultsArea').innerHTML = "";
+            
+            // Resetear widget flotante
+            document.getElementById('floatingAlertWidget').style.display = 'none';
+            document.getElementById('alertPopup').classList.remove('open');
+            
+            document.getElementById('statusMessage').innerText = "";
+            document.getElementById('csvFileInput').value = "";
+            document.getElementById('masterFileInput').value = "";
+            document.getElementById('reportFileInput').value = "";
+            allDevices = [];
+            filteredDevices = [];
+            resetAppFilters();
+        }
+
+        // --- CONTROL DE UI (REGION, DROPDOWNS, BOTONES) ---
+        function onRegionChange() {
+            const region = document.getElementById('regionSelect').value;
+            
+            // Elementos a controlar
+            const searchBox = document.getElementById('textSearchContainer');
+            const typeBox = document.getElementById('typeSelectorContainer'); // EL CONTENEDOR DE BOTONES
+            const resetBtn = document.getElementById('clearFiltersBtn');
+            const bodegaBtn = document.getElementById('bodegaBtn');
+            const subSelect = document.getElementById('subBodegaSelect');
+
+            // Limpieza inicial visual
+            clearAllButtonStates();
+            if(bodegaBtn) bodegaBtn.style.border = "none";
+            if(subSelect) subSelect.style.display = "none";
+            currentSelectedGroup = null;
+
+            if (region) {
+                // --- SI SELECCIONASTE UNA REGIÓN ---
+                
+                // 1. Ocultar buscador de texto y MOSTRAR BOTONES
+                searchBox.style.display = 'none';
+                typeBox.style.display = 'flex'; 
+                document.getElementById('regionFiltersGroup').style.display = 'flex'; // Asegurar que se vean los filtros
+                resetBtn.style.display = 'inline-block';
+
+                // 2. Lógica del botón Naranja (Bodega)
+                // Solo aparece si la región tiene bodega definida en el código
+                let bodegaTarget = "";
+                if (region === 'GDLJ') bodegaTarget = "BOD GDLJ CEDISR";
+                else if (region === 'TLQP') bodegaTarget = "BOD GDII CEDISR";
+                else if (region === 'LEON') bodegaTarget = "BOD LEON CEDISR";
+                else if (region === 'GPLC') bodegaTarget = "BOD GPLC CEDISR";
+                else if (region === 'MTRY') bodegaTarget = "BOD MTRY CEDISR";
+
+                if (bodegaTarget) {
+                    bodegaBtn.style.display = 'inline-flex';
+                    bodegaBtn.innerHTML = `🏭 Ver ${bodegaTarget}`;
+                    bodegaBtn.dataset.target = bodegaTarget;
+                } else {
+                    bodegaBtn.style.display = 'none'; // Se oculta solo el naranja, los otros quedan
+                    bodegaBtn.dataset.target = "";
+                }
+
+                // 3. Filtrar los datos
+                const centerIds = MENU_DATA[region] || [];
+                const targetNames = centerIds.map(id => CENTER_MAPPING[id]).filter(n => n);
+
+                activeGroupFilterList = targetNames;
+                currentFilterTitle = `Región ${region} (General)`;
+
+                applyFilters();
+                renderStatsTable();
+                updateChartRender();
+
+            } else {
+                // --- SI BORRASTE LA SELECCIÓN ---
+                searchBox.style.display = 'block';
+                typeBox.style.display = 'none'; // Ocultar botones
+                resetBtn.style.display = 'none';
+                document.getElementById('searchInput').value = "";
+
+                activeGroupFilterList = null;
+                currentSelectedGroup = null;
+                currentFilterTitle = "";
+
+                applyFilters();
+                renderStatsTable();
+                resetGlobalView();
+            }
+        }
+        function clearAllButtonStates() {
+            document.getElementById('bodegaBtn').style.border = "none";
+            document.getElementById('subBodegaSelect').style.display = "none";
+            document.getElementById('btnDist').classList.remove('active-filter');
+            document.getElementById('btnCob').classList.remove('active-filter');
+            currentSelectedGroup = null;
+        }
+
+        function clickBodegaButton() {
+            const btn = document.getElementById('bodegaBtn');
+            const subSelect = document.getElementById('subBodegaSelect'); // El 4to elemento
+            const isActive = btn.style.border.includes("solid");
+
+            // Limpiar otros filtros (Distribución)
+            document.getElementById('btnDist').classList.remove('active-filter');
+            document.getElementById('btnCob').classList.remove('active-filter');
+
+            // Asegurarnos de que el desplegable SIEMPRE esté oculto
+            if(subSelect) subSelect.style.display = "none";
+
+            if (isActive) {
+                onRegionChange();
+            } else {
+                // Activar modo Bodega
+                btn.style.border = "2px solid #78350f"; 
+
+                const region = document.getElementById('regionSelect').value;
+                const subCenters = BODEGA_SUBS[region];
+
+                if (subCenters) {
+                    // Seleccionamos TODAS las sub-bodegas automáticamente.
+                    activeGroupFilterList = subCenters;
+                    currentFilterTitle = `Bodega ${region} (Total)`;
+                } else {
+                    // CASO NORMAL: Bodega simple (León, TLQP, etc.)
+                    const target = btn.dataset.target;
+                    activeGroupFilterList = [target];
+                    currentFilterTitle = target;
+                }
+
+                currentSelectedGroup = null;
+                applyFilters();
+                renderStatsTable();
+                updateChartRender();
+            }
+        }
+
+        function onSubBodegaChange(val) {
+            currentSelectedGroup = null;
+            const region = document.getElementById('regionSelect').value;
+
+            if (val === "ALL") {
+                activeGroupFilterList = BODEGA_SUBS[region];
+                currentFilterTitle = `Bodega ${region} (Total)`;
+            } else {
+                activeGroupFilterList = [val];
+                currentFilterTitle = val;
+            }
+            applyFilters();
+            renderStatsTable();
+            updateChartRender();
+        }
+        function filterByZonaLopez() {
+            // 1. Efecto visual en el botón
+            const btn = document.getElementById('btnZonaLopez');
+            btn.style.transform = "scale(0.95)";
+            setTimeout(() => btn.style.transform = "scale(1)", 150);
+
+            // 2. Limpiar selección de región individual (para indicar que estamos en modo GLOBAL)
+            document.getElementById('regionSelect').value = "";
+            
+            // 3. Preparar interfaz
+            document.getElementById('textSearchContainer').style.display = 'none';
+            document.getElementById('typeSelectorContainer').style.display = 'flex'; 
+            document.getElementById('regionFiltersGroup').style.display = 'flex'; // Mostrar grupo de filtros
+            document.getElementById('clearFiltersBtn').style.display = 'inline-block';
+            
+            // Ocultar botón de bodega específica (no aplica en vista global)
+            const bodegaBtn = document.getElementById('bodegaBtn');
+            if(bodegaBtn) bodegaBtn.style.display = 'none';
+
+            clearAllButtonStates(); // Limpiar filtros previos de Dist
+
+            // 4. RECOLECTAR TODOS LOS CENTROS DE LA ZONA
+            let allCenters = [];
+            
+            REGIONES_LOPEZ.forEach(regionCode => {
+                const ids = MENU_DATA[regionCode] || [];
+                ids.forEach(id => {
+                    const name = CENTER_MAPPING[id];
+                    if (name) allCenters.push(name);
+                });
+            });
+
+            // 5. APLICAR FILTRO GLOBAL
+            activeGroupFilterList = allCenters;
+            currentFilterTitle = "ZONA LOPEZ (Total)";
+            currentSelectedGroup = null;
+
+            applyFilters();
+            renderStatsTable();
+            updateChartRender();
+        }
+        // --- FILTRO DIST ---
+        function filterByRegionType(typeCode) {
+            // 1. Limpiar estilos previos
+            clearAllButtonStates();
+
+            // 2. Activar visualmente el botón presionado
+            if (typeCode === 'DIST') document.getElementById('btnDist').classList.add('active-filter');
+            if (typeCode === 'COB') document.getElementById('btnCob').classList.add('active-filter');
+
+            // 3. DETECTAR EL MODO: ¿Región única o Zona Completa?
+            const regionSelect = document.getElementById('regionSelect');
+            const selectedRegion = regionSelect.value;
+            
+            // AQUÍ ESTÁ EL TRUCO:
+            // Si hay una región seleccionada (ej: "GDLJ"), usamos esa.
+            // Si NO hay nada seleccionado (porque diste clic en ZONA LOPEZ), usamos TODA la lista REGIONES_LOPEZ.
+            let regionsToScan = [];
+            
+            if (selectedRegion && selectedRegion !== "") {
+                regionsToScan = [selectedRegion]; 
+            } else {
+                regionsToScan = REGIONES_LOPEZ; // Usamos la lista global ["GPLC", "MTRY", "TMPC", "MNCV", "CHUA", "GDLP", "CDJZ"...]
+            }
+
+            // 4. Recolectar los centros correspondientes
+            const targetNames = [];
+
+            regionsToScan.forEach(region => {
+                // Obtener IDs de esa región (si existen en MENU_DATA)
+                const centerIds = MENU_DATA[region] || [];
+                
+                centerIds.forEach(id => {
+                    const name = CENTER_MAPPING[id];
+                    if (!name) return;
+
+                    const nameUpper = name.toUpperCase();
+                    
+                    // Filtros lógicos
+                    // Detectar Distribución (incluyendo CEDISR y RAC)
+                    const isDist = nameUpper.includes("DIST") || nameUpper.includes("COB") || nameUpper.includes("CEDISR") || nameUpper.includes("RAC");
+                    // Excluir Bodegas (para que no salgan mezcladas)
+                    const isBodega = nameUpper.includes("BOD GDLJ") || nameUpper.includes("BOD GDII") || nameUpper.includes("BOD LEON") || nameUpper.includes("BOD GPLC") || nameUpper.includes("BOD MTRY");
+
+                    if (typeCode === 'DIST' && isDist && !isBodega) {
+                        targetNames.push(name);
+
+                    if (typeCode === 'COB' && isCob && !isBodega) {
+                        targetNames.push(name);
+                    }
+                  }
+                });
+            });
+
+            // 5. Aplicar el filtro final
+            // Eliminamos duplicados con Set por seguridad
+            activeGroupFilterList = [...new Set(targetNames)];
+            
+            // Actualizar título del gráfico
+            const scopeName = selectedRegion ? selectedRegion : "ZONA LOPEZ (Total)";
+            currentFilterTitle = `${typeLabel} - ${scopeName}`;
+
+            // 6. Renderizar
+            document.getElementById('regionFiltersGroup').style.display = 'flex'; // Asegurar visibilidad
+            applyFilters();
+            renderStatsTable();
+            updateChartRender();
+        }
+
+        function resetAppFilters() {
+            // Resetear Menú de Región
+            document.getElementById('regionSelect').value = "";
+            
+            // Resto de la limpieza normal
+            document.getElementById('textSearchContainer').style.display = 'block';
+            document.getElementById('typeSelectorContainer').style.display = 'none';
+            document.getElementById('clearFiltersBtn').style.display = 'none';
+            document.getElementById('searchInput').value = "";
+
+            clearAllButtonStates();
+            const bodegaBtn = document.getElementById('bodegaBtn');
+            if (bodegaBtn) bodegaBtn.style.display = 'none';
+
+            activeGroupFilterList = null;
+            currentSelectedGroup = null;
+            currentFilterTitle = "";
+
+            applyFilters();
+            renderStatsTable();
+            resetGlobalView();
+        }
+
+        // --- PROCESAMIENTO DE ARCHIVOS ---
+        document.getElementById('csvFileInput').addEventListener('change', function(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            document.getElementById('statusMessage').innerText = "Cargando archivo...";
+            setTimeout(() => parseFile(file, (data) => processDataStandard(data)), 50);
+        });
+
+        function processDualFiles() {
+            const masterFile = document.getElementById('masterFileInput').files[0];
+            const reportFile = document.getElementById('reportFileInput').files[0];
+            const statusDiv = document.getElementById('statusMessage');
+            if (!masterFile || !reportFile) {
+                statusDiv.innerHTML = "<span style='color:red'>⚠️ Selecciona ambos archivos.</span>";
+                return;
+            }
+            statusDiv.innerHTML = "Procesando bases de datos...";
+            setTimeout(() => {
+                Promise.all([
+                    new Promise(resolve => parseFile(masterFile, resolve)),
+                    new Promise(resolve => parseFile(reportFile, resolve))
+                ]).then(([masterData, reportData]) => {
+                    processDataComparative(masterData, reportData);
+                    statusDiv.innerHTML = "<span style='color:#059669'>✅ Comparación completada</span>";
+                }).catch(err => statusDiv.innerHTML = `<span style='color:red'>Error: ${err}</span>`);
+            }, 100);
+        }
+
+        function parseFile(file, callback) {
+            Papa.parse(file, {
+                header: true,
+                skipEmptyLines: true,
+                transformHeader: h => h.trim(),
+                complete: function(results) {
+                    if (!results.meta.fields) return alert("Archivo vacío.");
+                    callback(results.data);
+                },
+                error: (err) => alert("Error CSV: " + err)
+            });
+        }
+
+        function processInChunks(data, processRowFn, onComplete) {
+            let index = 0;
+            const chunkSize = 3000;
+            const total = data.length;
+
+            function nextBatch() {
+                const limit = Math.min(index + chunkSize, total);
+                for (; index < limit; index++) {
+                    processRowFn(data[index]);
+                }
+                const percent = Math.floor((index / total) * 100);
+                document.getElementById('statusMessage').innerText = `Procesando... ${percent}%`;
+                if (index < total) {
+                    setTimeout(nextBatch, 0);
+                } else {
+                    onComplete();
+                }
+            }
+            nextBatch();
+        }
+
+        function processDataStandard(rawData) {
+            initStats();
+            
+            // CONJUNTO PARA USUARIOS ÚNICOS 
+
+            processInChunks(rawData, (row) => {
+                const processed = processRowBasic(row);
+                
+                if (processed && processed.Username) {
+                    // MODIFICACIÓN: Ya no verificamos si existe.
+                    // Contamos TODAS las filas que tengan usuario, aunque se repitan.
+                    countRowStandard(processed);
+                }
+            }, () => {
+                // Al terminar, calculamos los faltantes matemáticos
+                calculateMissingLogic(); 
+                finalizeProcessing();
+            });
+        }
+        
+        function processDataComparative(masterData, reportData) {
+            initStats();
+            document.getElementById('statusMessage').innerText = "Indexando...";
+            const reportMap = new Map();
+            for (let i = 0; i < reportData.length; i++) {
+                if (reportData[i]["Username"]) reportMap.set(reportData[i]["Username"].toLowerCase().trim(), reportData[i]);
+            }
+
+            processInChunks(masterData, (row) => {
+                if (!row["Username"]) return;
+                const dummyProcessed = processRowBasic(row);
+                if (!dummyProcessed) return;
+                const group = dummyProcessed.groupName;
+                const username = row["Username"].toLowerCase().trim();
+
+                if (!globalGroupsStats[group]) globalGroupsStats[group] = {
+                    totalCsv: 0,
+                    offline: 0,
+                    online: 0,
+                    missing: 0,
+                    target: 0
+                };
+                globalGroupsStats[group].target++;
+
+                if (reportMap.has(username)) {
+                    const reportRow = reportMap.get(username);
+                    const processed = processRowBasic(reportRow);
+                    if (processed) {
+                        processed.status === 'offline' ? (globalGroupsStats[group].offline++, globalOffline++) : (globalGroupsStats[group].online++, globalOnline++);
+                        allDevices.push(processed);
+                    }
+                } else {
+                    const missingDevice = {
+                        ...row,
+                        status: 'missing',
+                        diffDays: '?',
+                        groupName: group,
+                        searchStr: `${row["Username"]} ${row["Device Model"]} ${group} faltante`.toLowerCase()
+                    };
+                    globalGroupsStats[group].missing++;
+                    globalMissing++;
+                    allDevices.push(missingDevice);
+                }
+            }, () => {
+                // Al inicio NO mostramos el widget, esperamos al renderizado de la tabla
+                // renderAlerts([]); 
+                finalizeProcessing();
+            });
+        }
+
+        function finalizeWithTargets() {
+            // Ya no calculamos alertas globales aquí, se hará dinámicamente en renderStatsTable
+            const discrepancies = [];
+            Object.keys(globalGroupsStats).forEach(group => {
+                const stats = globalGroupsStats[group];
+                const cleanKey = cleanName(group);
+                stats.target = NORMALIZED_TARGETS[cleanKey] || stats.totalCsv;
+                if (stats.target > stats.totalCsv) {
+                    stats.missing = stats.target - stats.totalCsv;
+                }
+                globalMissing += stats.missing;
+            });
+            finalizeProcessing();
+        }
+
+        function initStats() {
+            allDevices = [];
+            globalGroupsStats = {};
+            globalOnline = 0;
+            globalOffline = 0;
+            globalMissing = 0;
+            // Ocultar widget al iniciar nuevo proceso
+            document.getElementById('floatingAlertWidget').style.display = 'none';
+        }
+        function finalizeWithTargets() {
+            // 1. Definimos hijos de GDLJ
+            const GDLJ_HIJOS = [
+                "BOD GDLJ - COLGADO I", "BOD GDLJ - COLGADO II", "BOD GDLJ - DOBLADO", 
+                "BOD GDLJ - ZAPATERIA", "BOD GDLJ - PICKING ZAPATO", "BOD GDLJ - PICKING DOBLADO"
+            ];
+            // 2. Definimos hijos de LEON (NUEVO)
+            const LEON_HIJOS = [
+                "BOD LEON - COLGADO I", "BOD LEON - COLGADO II", "BOD LEON - DOBLADO",
+                "BOD LEON - ZAPATERIA", "BOD LEON - PICKING ZAPATO", "BOD LEON - PICKING DOBLADO", "BOD LEON - PICKING COLGADO"
+            ];
+
+            // 3. Definimos hijos de GPLC (NUEVO)
+            const GPLC_HIJOS = [
+                "BOD GPLC - COLGADO I", "BOD GPLC - COLGADO II", "BOD GPLC - DOBLADO","BOD GPLC - HABILITADO",
+                "BOD GPLC - ZAPATERIA", "BOD GPLC - PICKING ZAPATO", "BOD GPLC - PICKING DOBLADO", "BOD GPLC - PICKING COLGADO"
+            ];
+
+             // 4. Definimos hijos de MTRY (NUEVO)
+            const MTRY_HIJOS = [
+                "BOD MTRY - COLGADO I", "BOD MTRY - COLGADO II", "BOD MTRY - DOBLADO", "BOD MTRY - STAFF ROPA", "BOD MTRY - SORTER", "BOD MTRY - HABILITADO",
+                "BOD MTRY - ZAPATERIA", "BOD MTRY - PICKING ZAPATO", "BOD MTRY - PICKING DOBLADO", "BOD MTRY - PICKING COLGADO","BOD MTRY - CALIDAD"
+            ];
+            
+            const hayActividadHijosGDLJ = GDLJ_HIJOS.some(hijo => globalGroupsStats[hijo] && globalGroupsStats[hijo].totalCsv > 0);
+            const hayActividadHijosLEON = LEON_HIJOS.some(hijo => globalGroupsStats[hijo] && globalGroupsStats[hijo].totalCsv > 0);
+            const hayActividadHijosGPLC = GPLC_HIJOS.some(hijo => globalGroupsStats[hijo] && globalGroupsStats[hijo].totalCsv > 0);
+            const hayActividadHijosMTRY = MTRY_HIJOS.some(hijo => globalGroupsStats[hijo] && globalGroupsStats[hijo].totalCsv > 0);
+
+            // PASO 1: Inyectar centros
+            Object.keys(FIXED_TARGETS).forEach(targetName => {
+                
+                // Ignorar padre si hay hijos
+                if (targetName === "BOD GDLJ CEDISR" && hayActividadHijosGDLJ) return;
+                
+                // Ignorar padre LEON si hay hijos (NUEVO)
+                if (targetName === "BOD LEON CEDISR" && hayActividadHijosLEON) return;
+
+                // Ignorar padre GPLC si hay hijos (NUEVO)
+                if (targetName === "BOD GPLC CEDISR" && hayActividadHijosGPLC) return;
+
+                // Ignorar padre MTRY si hay hijos (NUEVO)
+                if (targetName === "BOD MTRY CEDISR" && hayActividadHijosMTRY) return;
+
+
+
+                if (!globalGroupsStats[targetName]) {
+                    const targetVal = FIXED_TARGETS[targetName];
+                    globalGroupsStats[targetName] = { 
+                        totalCsv: 0, offline: 0, online: 0, missing: targetVal, target: targetVal, isGhost: true 
+                    };
+                    globalMissing += targetVal; 
+                }
+            });
+
+            // PASO 2: Calcular faltantes normales
+            Object.keys(globalGroupsStats).forEach(group => {
+                const stats = globalGroupsStats[group];
+                if (stats.isGhost) return;
+
+                const cleanKey = cleanName(group);
+                stats.target = NORMALIZED_TARGETS[cleanKey] || stats.totalCsv;
+                
+                if (stats.target > stats.totalCsv) {
+                    stats.missing = stats.target - stats.totalCsv;
+                }
+                
+                if (!stats.isGhost) globalMissing += stats.missing;
+            });
+
+            resetGlobalView();
+            finalizeProcessing();
+        }
+        function processRowBasic(row) {
+            if (!row["Username"]) return null;
+            
+            // --- LÓGICA DE OVERRIDE POR USERNAME ---
+            let username = row["Username"].toUpperCase().trim();
+            
+            // Leemos el grupo original del CSV
+            let groupKey = String(row["Organization Group Name"] || row["CENTRO"] || "Sin Grupo").trim();
+
+            // 1. LÓGICA GDLJ (La que ya tenías)
+            if (username.includes("PDAGDLJRCII")) { 
+                groupKey = "215606";
+            } else if (username.includes("PDAGDLJRCI")) {
+                groupKey = "215602";
+            } else if (username.includes("PDAGDLJRD")) {
+                groupKey = "215604";
+            } else if (username.includes("PDAGDLJRZ")) {
+                groupKey = "215603";
+            } else if (username.includes("PDAGDLJRPZ")) {
+                groupKey = "215605";
+            } else if (username.includes("PDAGDLJRPC")) {
+                groupKey = "215608";
+            }
+
+            // 2. LÓGICA LEON 
+
+            else if (["PDALEONRCII","CR-CD215306R",]
+                .some(t => username.includes(t))) {
+                  groupKey = "215306";
+            }  else if (["PDALEONRCI", "CR-CD215302R",]
+                .some(t => username.includes(t))) {
+                  groupKey = "215302";
+            } else if (["PDALEONRD","CR-CD215303R",]
+                .some(t => username.includes(t))) {
+                  groupKey = "215303";
+            } else if (["PDALEONRPD","CR-CD215308R",]
+                .some(t => username.includes(t))) {
+                  groupKey = "215308";
+            }else if (["PDALEONRPC","CR-CD215307R",]
+                .some(t => username.includes(t))) {
+                  groupKey = "215307";
+             }else if (["PDALEONRPC","CR-CD215309R",]
+                .some(t => username.includes(t))) {
+                  groupKey = "215309";
+            }else if (["PDALEONRPC","CR-CD215304R",]
+                .some(t => username.includes(t))) {
+                  groupKey = "215304";
+            }else if (["PDALEONRPC","CR-CD215301R",]
+                .some(t => username.includes(t))) {
+                  groupKey = "215301";      
+            }
+            // Juguetería (si llegara a tener un username distintivo, se agrega aquí)
+            
+            // 3. LÓGICA TLQP (NUEVO)
+            else if (["PDATLQPRCII","218102TLQGTE"]
+                .some(t => username.includes(t))) {
+                  groupKey = "218102";
+            } else if (["PDATLQPRCI","218101TLQGTE"]
+                .some(t => username.includes(t))) {
+                  groupKey = "218101";
+            } else if (["PDATLQPRD","218103TLQGTE"]
+                .some(t => username.includes(t))) {
+                  groupKey = "218103";
+            } else if (["PDATLQPRZ","218104TLQGTE"]
+                .some(t => username.includes(t))) {
+                  groupKey = "218104";
+            } else if (["PDATLQPRPZ","218105TLQGTE"]
+                .some(t => username.includes(t))) {
+                  groupKey = "218105";
+            } else if (["PDATLQPRPC","218106TLQGTE"]
+                .some(t => username.includes(t))) {
+                  groupKey = "218106";
+            } else if (["PDATLQPRS","218110TLQGTE"]
+                .some(t => username.includes(t))) {
+                  groupKey = "218110";      
+            }  else if (["PDATLQP","218107TLQGTE"]
+                .some(t => username.includes(t))) {
+                  groupKey = "218107";
+            }   else if (["218110TLQGTE"]
+                .some(t => username.includes(t))) {
+                  groupKey = "218110";
+                }
+
+             // 4. LÓGICA GPLC (NUEVO)
+            else if (["PDAGPLCRCII","215804GPLGTE"]
+                .some(t => username.includes(t))) {
+                  groupKey = "215804";
+            } else if (["PDAGPLCRCI","215802GPLGTE"]
+                .some(t => username.includes(t))) {
+                  groupKey = "215802";
+            } else if (["PDAGPLCRD","215803GPLGTE"]
+                .some(t => username.includes(t))) {
+                  groupKey = "215803";
+            } else if (["PDAGPLCRZ","215801GPLGTE"]
+                .some(t => username.includes(t))) {
+                  groupKey = "215801";
+            } else if (["PDAGPLCRPZ","215807GPLGTE"]
+                .some(t => username.includes(t))) {
+                  groupKey = "215807";
+            } else if (["PDAGPLCRPC","215808GPLGTE"]
+                .some(t => username.includes(t))) {
+                  groupKey = "215808";
+            } else if (["PDAGPLCRS","215811GPLGTE"]
+                .some(t => username.includes(t))) {
+                  groupKey = "215811";      
+            }  else if (["PDAGPLC","215809GPLGTE"]
+                .some(t => username.includes(t))) {
+                  groupKey = "215809";
+            }   else if (["215811GPLGTE"]
+                .some(t => username.includes(t))) {
+                  groupKey = "215811";
+                }
+
+
+                // 5. LÓGICA MTRY (NUEVO)
+            else if (["PDAMTRYRCII","215505MTRGTE"]
+                .some(t => username.includes(t))) {
+                  groupKey = "215505";
+            } else if (["PDAMTRYRCI","215503MTRGTE"]
+                .some(t => username.includes(t))) {
+                  groupKey = "215503";
+            } else if (["PDAMTRYRD","215501MTRGTE"]
+                .some(t => username.includes(t))) {
+                  groupKey = "215501";
+            } else if (["PDAMTRYRZ","215502MTRGTE"]
+                .some(t => username.includes(t))) {
+                  groupKey = "215502";
+            } else if (["PDAMTRYRPZ","215504MTRGTE"]
+                .some(t => username.includes(t))) {
+                  groupKey = "215504";
+            } else if (["PDAMTRYRPC","215508MTRGTE"]
+                .some(t => username.includes(t))) {
+                  groupKey = "215508";
+            } else if (["PDAGPLCRE","215514MTRGTE"]
+                .some(t => username.includes(t))) {
+                  groupKey = "215514";      
+            }  else if (["PDAMTRYRSR","215510MTRGTE"]
+                .some(t => username.includes(t))) {
+                  groupKey = "215510";
+            }  else if (["PDAMTRYRPD","215509MTRGTE"]
+                .some(t => username.includes(t))) {
+                  groupKey = "215509";
+            }  else if (["PDAMTRYRCA","215512MTRGTE"]
+                .some(t => username.includes(t))) {
+                  groupKey = "215512";
+            }  else if (["PDAMTRYRHA","215513MTRGTE"]
+                .some(t => username.includes(t))) {
+                  groupKey = "215513";                  
+            }  else if (["PDAMTRYRSR","215511MTRGTE"]
+                .some(t => username.includes(t))) {
+                  groupKey = "215511";  
+            }   else if (["215506MTRGTE"]
+                .some(t => username.includes(t))) {
+                  groupKey = "215506";
+                }
+
+
+            // Buscamos el nombre legible en el mapa
+            let groupName = CENTER_MAPPING[groupKey] ? CENTER_MAPPING[groupKey] : groupKey;
+
+            // Fallback: Si no está en el mapa pero parece bodega, mantenemos el nombre original
+            if (!CENTER_MAPPING[groupKey] && String(groupName).toUpperCase().includes("BOD ")) {
+                 // groupName se queda como estaba
+            }
+
+            // Calculo de fechas y estado
+            let diffDays = 0,
+                isOffline = false;
+            if (row["Last Seen"]) {
+                const lastSeenDate = parseFlexibleDate(row["Last Seen"]);
+                if (lastSeenDate) {
+                    const today = new Date();
+                    diffDays = Math.floor((today - lastSeenDate) / (1000 * 60 * 60 * 24));
+                    isOffline = diffDays >= 7;
+                }
+            }
+
+            return {
+                ...row,           
+                diffDays: diffDays,
+                status: isOffline ? 'offline' : 'online',
+                groupName: groupName,
+                searchStr: `${row["Username"]} ${row["Device Model"]} ${groupName}`.toLowerCase()
+            };
+        }
+
+        function countRowStandard(device) {
+            allDevices.push(device);
+            const group = device.groupName;
+            if (!globalGroupsStats[group]) globalGroupsStats[group] = {
+                totalCsv: 0,
+                offline: 0,
+                online: 0,
+                missing: 0,
+                target: 0
+            };
+            globalGroupsStats[group].totalCsv++;
+            device.status === 'offline' ? (globalGroupsStats[group].offline++, globalOffline++) : (globalGroupsStats[group].online++, globalOnline++);
+        }
+
+        // --- FUNCIÓN DE CÁLCULO DE FALTANTES (LA LÓGICA QUE PEDISTE) ---
+        function calculateMissingLogic() {
+    globalMissing = 0;
+
+    // DEFINICIÓN DE HIJOS
+    const GDLJ_HIJOS = [
+        "BOD GDLJ - COLGADO I", "BOD GDLJ - COLGADO II", "BOD GDLJ - DOBLADO",
+        "BOD GDLJ - ZAPATERIA", "BOD GDLJ - PICKING ZAPATO", "BOD GDLJ - PICKING DOBLADO"
+    ];
+    const LEON_HIJOS = [
+        "BOD LEON - COLGADO I", "BOD LEON - COLGADO II", "BOD LEON - DOBLADO",
+        "BOD LEON - ZAPATERIA", "BOD LEON - PICKING ZAPATO", "BOD LEON - PICKING DOBLADO", "BOD LEON - PICKING COLGADO", "BOD LEON - JUGUETERIA"
+    ];
+    // NUEVO ARRAY TLQP
+    const TLQP_HIJOS = [
+    "BOD TLQP - COLGADO I", "BOD TLQP - COLGADO II", "BOD TLQP - DOBLADO",
+    "BOD TLQP - ZAPATERIA", "BOD TLQP - PICKING ZAPATO", "BOD TLQP - PICKING COLGADO", 
+    "BOD TLQP - PICKING DOBLADO", "BOD TLQP - HABILITADO"
+        ];
+
+    // NUEVO ARRAY GPLC
+    const GPLC_HIJOS = [
+    "BOD GPLC - COLGADO I", "BOD GPLC - COLGADO II", "BOD GPLC - DOBLADO",
+    "BOD GPLC - ZAPATERIA", "BOD GPLC - PICKING ZAPATO", "BOD GPLC - PICKING COLGADO", 
+    "BOD GPLC - PICKING DOBLADO", "BOD GPLC - ENVIO CLIENTES", "BOD GPLC - HABILITADO"
+        ];
+
+    // NUEVO ARRAY MTRY
+    const MTRY_HIJOS = [
+    "BOD MTRY - COLGADO I", "BOD MTRY - COLGADO II", "BOD MTRY - DOBLADO",
+    "BOD MTRY - ZAPATERIA", "BOD MTRY - PICKING ZAPATO", "BOD MTRY - PICKING COLGADO", 
+    "BOD MTRY - PICKING DOBLADO", "BOD MTRY - ENVIO CLIENTES", "BOD MTRY - STAFF ROPA",
+    "BOD MTRY - CALIDAD", "BOD MTRY - SORTER", "BOD MTRY - HABILITADO"
+        ];
+
+    // Detectar actividad
+    const hayActividadHijosGDLJ = GDLJ_HIJOS.some(h => globalGroupsStats[h] && globalGroupsStats[h].totalCsv > 0);
+    const hayActividadHijosLEON = LEON_HIJOS.some(h => globalGroupsStats[h] && globalGroupsStats[h].totalCsv > 0);
+    const hayActividadHijosTLQP = TLQP_HIJOS.some(h => globalGroupsStats[h] && globalGroupsStats[h].totalCsv > 0);
+    const hayActividadHijosGPLC = GPLC_HIJOS.some(h => globalGroupsStats[h] && globalGroupsStats[h].totalCsv > 0);
+     const hayActividadHijosMTRY = MTRY_HIJOS.some(h => globalGroupsStats[h] && globalGroupsStats[h].totalCsv > 0);
+
+    // Asegurar existencia de centros fantasma
+    Object.keys(FIXED_TARGETS).forEach(targetName => {
+        // Reglas para ignorar al PADRE si hay HIJOS
+        if (targetName === "BOD GDLJ CEDISR" && hayActividadHijosGDLJ) return;
+        if (targetName === "BOD LEON CEDISR" && hayActividadHijosLEON) return;
+        if (targetName === "BOD GDII CEDISR" && hayActividadHijosTLQP) return; // Regla para TLQP
+        if (targetName === "BOD GPLC CEDISR" && hayActividadHijosGPLC) return; // Regla para GPLC
+        if (targetName === "BOD MTRY CEDISR" && hayActividadHijosMTRY) return; // Regla para MTRY
+
+        if (!globalGroupsStats[targetName]) {
+            const t = FIXED_TARGETS[targetName];
+            globalGroupsStats[targetName] = { totalCsv: 0, offline: 0, online: 0, missing: 0, difference: -t, target: t, isGhost: true };
+        }
+    });
+
+    // Calcular diferencias
+    Object.keys(globalGroupsStats).forEach(group => {
+        const stats = globalGroupsStats[group];
+        const cleanKey = cleanName(group);
+
+        let target = NORMALIZED_TARGETS[cleanKey] || stats.totalCsv;
+
+        // Override de Targets (Padre se vuelve 0 si hay hijos)
+        if (group === "BOD GDLJ CEDISR" && hayActividadHijosGDLJ) target = 0;
+        if (group === "BOD LEON CEDISR" && hayActividadHijosLEON) target = 0;
+        if (group === "BOD GDII CEDISR" && hayActividadHijosTLQP) target = 0; // Override TLQP
+        if (group === "BOD GPLC CEDISR" && hayActividadHijosGPLC) target = 0; // Override GPLC
+        if (group === "BOD MTRY CEDISR" && hayActividadHijosMTRY) target = 0; // Override MTRY
+
+        stats.target = target;
+
+        const totalEncontrados = stats.online + stats.offline;
+        stats.difference = totalEncontrados - stats.target;
+
+        if (stats.difference < 0) {
+            stats.missing = Math.abs(stats.difference);
+            globalMissing += stats.missing;
+        } else {
+            stats.missing = 0;
+        }
+            });
+        }
+
+        function finalizeProcessing() {
+            document.getElementById('dashboardStats').style.display = 'grid';
+            document.getElementById('searchPanel').classList.add('active');
+            document.getElementById('statusMessage').innerHTML = "<span style='color:#059669'>✅ Listo</span>";
+            renderStatsTable();
+            resetGlobalView();
+        }
+
+       function parseFlexibleDate(dateStr) {
+            if (!dateStr) return null;
+
+            // Limpieza: "06/01/2026 04:23:40 p. m." -> "06/01/2026 04:23:40 pm"
+            let cleanStr = dateStr.toLowerCase()
+                .replace(/\./g, '')       // Quitar puntos (ESTO ES VITAL PARA TU EXCEL)
+                .replace(/\s+/g, ' ')     // Quitar espacios extra
+                .replace('a m', 'am')     // Unir a m
+                .replace('p m', 'pm')     // Unir p m
+                .trim();
+
+            // Formato DD/MM/YYYY HH:MM:SS AM/PM
+            const parts = cleanStr.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})\s+(\d{1,2}):(\d{1,2}):(\d{1,2})\s*(am|pm)/);
+
+            if (parts) {
+                let day = parseInt(parts[1], 10);
+                let month = parseInt(parts[2], 10) - 1; 
+                let year = parseInt(parts[3], 10);
+                let hours = parseInt(parts[4], 10);
+                let minutes = parseInt(parts[5], 10);
+                let seconds = parseInt(parts[6], 10);
+                const meridiem = parts[7];
+
+                if (meridiem === 'pm' && hours < 12) hours += 12;
+                if (meridiem === 'am' && hours === 12) hours = 0;
+
+                return new Date(year, month, day, hours, minutes, seconds);
+            }
+            
+            // Fallback fecha simple
+            const simpleParts = cleanStr.match(/(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
+            if (simpleParts) return new Date(simpleParts[3], simpleParts[2] - 1, simpleParts[1]);
+
+            return null;
+        }
+
+        // --- NUEVA LÓGICA DE ALERTAS FLOTANTES ---
+        function renderAlerts(items) {
+            const widget = document.getElementById('floatingAlertWidget');
+            const list = document.getElementById('alertPopupList');
+            const badge = document.getElementById('alertBadge');
+
+            if (items.length === 0) {
+                widget.style.display = 'none';
+                return;
+            }
+
+            // Llenar la lista
+            list.innerHTML = items.map(item => `<li>${item}</li>`).join('');
+            
+            // Actualizar contador
+            badge.innerText = items.length;
+
+            // Mostrar el widget (botón)
+            widget.style.display = 'flex';
+        }
+
+        function toggleAlertWidget(forceClose = false) {
+            const popup = document.getElementById('alertPopup');
+            if (forceClose) {
+                popup.classList.remove('open');
+            } else {
+                popup.classList.toggle('open');
+            }
+        }
+
+        // --- RENDERIZADO DE TABLA ---
+        function renderStatsTable() {
+            const tbody = document.getElementById('statsTableBody');
+            tbody.innerHTML = "";
+
+            // Ordenar: Prioridad a los que tienen diferencia negativa (Faltantes)
+            let sortedGroups = Object.keys(globalGroupsStats).sort((a, b) => {
+                const diffA = globalGroupsStats[a].difference;
+                const diffB = globalGroupsStats[b].difference;
+                // Queremos ver primero los negativos más grandes (ej -9 antes que -1 antes que +2)
+                return diffA - diffB; 
+            });
+
+            let groupsToRender = sortedGroups;
+
+            if (activeGroupFilterList) {
+                groupsToRender = groupsToRender.filter(g => activeGroupFilterList.includes(g));
+            }
+            if (currentSelectedGroup) {
+                groupsToRender = [currentSelectedGroup];
+            }
+
+            const hintElement = document.getElementById('tableHint');
+            if (currentSelectedGroup) {
+                hintElement.style.display = 'block';
+                hintElement.style.animation = 'fadeIn 0.5s';
+            } else {
+                hintElement.style.display = 'none';
+            }
+
+            let rowsHtml = "";
+            let visibleDiscrepancies = [];
+
+            groupsToRender.forEach(group => {
+                if (group === "BOD LEON CEDISR" || group === "BOD GDLJ CEDISR") return;
+
+                const data = globalGroupsStats[group];
+
+                if (!activeGroupFilterList && data.target === 0 && data.totalCsv === 0) return;
+
+                // Alertas flotantes (Solo si faltan)
+                if (data.difference < 0) {
+                      visibleDiscrepancies.push(`<b>${group}:</b> Faltan <b style="color:#d97706">${Math.abs(data.difference)}</b>.`);
+                }
+
+                // Cálculo de porcentajes
+                const baseTotal = data.target > 0 ? data.target : (data.online + data.offline);
+                const percentOffline = baseTotal > 0 ? ((data.offline / baseTotal) * 100).toFixed(1) : "0.0";
+                const percentOnline = baseTotal > 0 ? ((data.online / baseTotal) * 100).toFixed(1) : "0.0";
+
+                let percentColor = '#10b981';
+                if (percentOffline > 50) percentColor = '#dc2626';
+                else if (percentOffline > 20) percentColor = '#d97706';
+
+                const isSelected = currentSelectedGroup === group ? 'selected-row' : '';
+
+                // Nombre con alerta si es fantasma total
+                let nameHtml = group;
+                if (data.isGhost) {
+                    nameHtml += `<div style="color:#ef4444; font-size:0.65rem; font-style:italic; margin-top:4px; display:flex; align-items:center; font-weight:bold;">
+                        <span style="margin-right:4px;">⚠️</span> No detectado en documento.
+                    </div>`;
+                }
+                const alertDot = data.isGhost ? `<span style="color:#dc2626; font-size:1.2em; line-height:0; vertical-align:middle; margin-right:5px;">•</span>` : ``;
+
+                // --- LÓGICA DE VISUALIZACIÓN DE DIFERENCIA (+ / -) ---
+                let diffHtml = "";
+                if (data.difference > 0) {
+                    // POSITIVO (Sobrante) - AZUL
+                    diffHtml = `<b style="color:#3b82f6; font-size:1.1em;">+${data.difference}</b>`; 
+                } else if (data.difference < 0) {
+                    // NEGATIVO (Faltante) - NARANJA/ROJO
+                    diffHtml = `<b style="color:#d97706; font-size:1.1em;">${data.difference}</b>`; 
+                } else {
+                    // CERO (Exacto) - VERDE/GRIS
+                    diffHtml = `<span style="color:#10b981; font-weight:bold;">✔</span>`;
+                }
+                // -----------------------------------------------------
+
+                rowsHtml += `<tr class="clickable-row ${isSelected}" onclick="selectGroup('${group}')">
+                    <td style="font-weight:600; line-height:1.2;">${nameHtml}</td>
+                    <td style="text-align:center">${alertDot}${data.target}</td>
+                    <td style="text-align:center">${data.offline > 0 ? `<b style="color:#dc2626">${data.offline}</b>` : `0`}</td>
+                    <td style="text-align:center; color:#10b981">${data.online}</td>
+                    <td style="text-align:center">${diffHtml}</td> <td style="text-align:center; color:#10b981; font-weight:bold;">${percentOnline}%</td>
+                    <td style="text-align:center; color:${percentColor}; font-weight:bold;">${percentOffline}%</td>
+                </tr>`;
+            });
+
+            if (rowsHtml === "") {
+                tbody.innerHTML = "<tr><td colspan='7' style='text-align:center; padding:20px; color:#64748b'>No hay centros que coincidan con el filtro.</td></tr>";
+            } else {
+                tbody.innerHTML = rowsHtml;
+            }
+
+            renderAlerts(visibleDiscrepancies);
+        }
+
+        function toggleChartMode() {
+            isViewByCenter = document.getElementById('showCentersToggle').checked;
+            updateChartRender();
+        }
+
+        // --- RENDERIZADO DEL GRÁFICO ---
+        function updateChartRender() {
+            const ctx = document.getElementById('statusChart').getContext('2d');
+            const title = document.getElementById('chartTitle');
+            const totalDiv = document.getElementById('totalCounter');
+
+            let currentOn = 0,
+                currentOff = 0,
+                currentMiss = 0;
+            let chartTitleText = "Panorama Global";
+
+            if (currentSelectedGroup) {
+                const s = globalGroupsStats[currentSelectedGroup];
+                currentOn = s.online;
+                currentOff = s.offline;
+                currentMiss = s.missing;
+                chartTitleText = `Estado: ${currentSelectedGroup}`;
+            } else if (activeGroupFilterList) {
+                activeGroupFilterList.forEach(groupName => {
+                    if (globalGroupsStats[groupName]) {
+                        currentOn += globalGroupsStats[groupName].online;
+                        currentOff += globalGroupsStats[groupName].offline;
+                        currentMiss += globalGroupsStats[groupName].missing;
+                    }
+                });
+                chartTitleText = currentFilterTitle;
+            } else {
+                currentOn = globalOnline;
+                currentOff = globalOffline;
+                currentMiss = globalMissing;
+                chartTitleText = "Panorama Global";
+            }
+
+            document.getElementById('statOnlineDisplay').innerText = currentOn;
+            document.getElementById('statOfflineDisplay').innerText = currentOff;
+            document.getElementById('statMissingDisplay').innerText = currentMiss;
+
+            const commonDataLabels = {
+                color: '#fff',
+                font: {
+                    weight: 'bold',
+                    size: 11
+                },
+                textShadowBlur: 2,
+                textShadowColor: 'rgba(0,0,0,0.3)',
+                formatter: (value, ctx) => {
+                    let sum = 0;
+                    ctx.chart.data.datasets[0].data.map(d => {
+                        sum += d;
+                    });
+                    if (value === 0 || (value * 100 / sum) < 3) return '';
+                    return (value * 100 / sum).toFixed(0) + "%";
+                }
+            };
+
+            let chartData = {};
+            if (isViewByCenter && !currentSelectedGroup) {
+                title.textContent = activeGroupFilterList ? `Top Centros (${currentFilterTitle})` : "Top Centros con Incidencias";
+                const labels = [],
+                    dataPoints = [],
+                    bgColors = [];
+                const sorted = Object.keys(globalGroupsStats)
+                    .filter(g => {
+                        const hasIssues = globalGroupsStats[g].offline > 0 || globalGroupsStats[g].missing > 0;
+                        const isInFilter = activeGroupFilterList ? activeGroupFilterList.includes(g) : true;
+                        return hasIssues && isInFilter;
+                    })
+                    .sort((a, b) => (globalGroupsStats[b].offline + globalGroupsStats[b].missing) - (globalGroupsStats[a].offline + globalGroupsStats[a].missing))
+                    .slice(0, 10);
+
+                sorted.forEach((g, i) => {
+                    labels.push(g);
+                    dataPoints.push(globalGroupsStats[g].offline + globalGroupsStats[g].missing);
+                    bgColors.push(`hsl(${i * 40 % 360}, 70%, 55%)`);
+                });
+                chartData = {
+                    type: 'doughnut',
+                    data: {
+                        labels: labels,
+                        datasets: [{
+                            data: dataPoints,
+                            backgroundColor: bgColors,
+                            borderWidth: 1
+                        }]
+                    },
+                    options: {
+                        onClick: (evt, el) => {
+                            if (el.length > 0) selectGroup(labels[el[0].index]);
+                        },
+                        plugins: {
+                            legend: {
+                                display: false
+                            },
+                            datalabels: {
+                                ...commonDataLabels,
+                                font: {
+                                    weight: 'bold',
+                                    size: 10
+                                }
+                            }
+                        }
+                    }
+                };
+                totalDiv.innerHTML = `<span style="font-size:0.9rem; color:#64748b">Top Incidencias</span>`;
+            } else {
+                title.textContent = chartTitleText;
+                chartData = {
+                    type: 'doughnut',
+                    data: {
+                        labels: ['Online', 'Offline', 'Faltantes'],
+                        datasets: [{
+                            data: [currentOn, currentOff, currentMiss],
+                            backgroundColor: ['#10b981', '#ef4444', '#f59e0b']
+                        }]
+                    },
+                    options: {
+                        cutout: '60%',
+                        plugins: {
+                            legend: {
+                                position: 'bottom',
+                                labels: {
+                                    boxWidth: 12
+                                }
+                            },
+                            datalabels: commonDataLabels
+                        }
+                    }
+                };
+                totalDiv.innerHTML = `Total: <b style="color:#0f172a; font-size:1.1rem;">${currentOn + currentOff + currentMiss}</b>`;
+            }
+            if (chartInstance) chartInstance.destroy();
+            chartData.plugins = [ChartDataLabels];
+            chartData.options = {
+                ...chartData.options,
+                responsive: true,
+                maintainAspectRatio: false
+            };
+            chartInstance = new Chart(ctx, chartData);
+        }
+
+        // --- LÓGICA DE SELECCIÓN DE GRUPO Y ACTUALIZACIÓN DE BARRA SUPERIOR ---
+        function selectGroup(groupName) {
+            if (currentSelectedGroup === groupName) {
+                // Si damos clic al mismo, deseleccionamos
+                currentSelectedGroup = null;
+            } else {
+                // Seleccionamos un nuevo grupo
+                currentSelectedGroup = groupName;
+            }
+            
+            isViewByCenter = false;
+            document.getElementById('showCentersToggle').checked = false;
+
+            // --- LÓGICA DE LA BARRA SUPERIOR ---
+            if (currentSelectedGroup) {
+                // 1. Ocultar buscador de texto
+                document.getElementById('textSearchContainer').style.display = 'none';
+                
+                // 2. Mostrar contenedor de herramientas
+                document.getElementById('typeSelectorContainer').style.display = 'flex';
+                
+                // 3. Ocultar los filtros de región (Dist) porque estamos viendo UN solo centro
+                document.getElementById('regionFiltersGroup').style.display = 'none';
+                
+                // 4. Mostrar la X para cerrar
+                document.getElementById('clearFiltersBtn').style.display = 'inline-block';
+            } else {
+                // Si deseleccionamos, restauramos la vista según si hay región activa o no
+                if (activeGroupFilterList && currentFilterTitle.includes("Región")) {
+                    // Si estábamos en una región, mostramos filtros de región
+                    document.getElementById('regionFiltersGroup').style.display = 'flex';
+                } else if (!activeGroupFilterList) {
+                    // Si estábamos en global, volvemos al buscador de texto
+                    document.getElementById('textSearchContainer').style.display = 'block';
+                    document.getElementById('typeSelectorContainer').style.display = 'none';
+                } else {
+                     // Caso ZONA LOPEZ
+                     document.getElementById('regionFiltersGroup').style.display = 'flex';
+                }
+            }
+
+            // Controlar visibilidad de toggles y botón volver del gráfico
+            document.getElementById('toggleCentersContainer').style.display = currentSelectedGroup ? 'none' : 'flex';
+            document.getElementById('resetViewBtn').style.display = currentSelectedGroup ? 'block' : 'none';
+
+            applyFilters();
+            updateChartRender();
+            renderStatsTable();
+        }
+
+        function resetGlobalView() {
+            currentSelectedGroup = null;
+            
+            // Restaurar UI del gráfico
+            document.getElementById('toggleCentersContainer').style.display = 'flex';
+            document.getElementById('resetViewBtn').style.display = 'none';
+            
+            // Restaurar barra superior
+            if (activeGroupFilterList) {
+                // Si hay un filtro de región/zona activo, mostramos los botones de filtro
+                document.getElementById('typeSelectorContainer').style.display = 'flex';
+                document.getElementById('regionFiltersGroup').style.display = 'flex';
+                document.getElementById('textSearchContainer').style.display = 'none';
+            } else {
+                // Si no hay nada, mostramos el buscador
+                document.getElementById('typeSelectorContainer').style.display = 'none';
+                document.getElementById('textSearchContainer').style.display = 'block';
+            }
+
+            applyFilters();
+            updateChartRender();
+            renderStatsTable();
+        }
+
+        let debounceTimer;
+        document.getElementById('searchInput').addEventListener('input', function() {
+            clearTimeout(debounceTimer);
+            debounceTimer = setTimeout(applyFilters, 300);
+        });
+
+        function applyFilters() {
+            const term = document.getElementById('searchInput').value.toLowerCase();
+            const grp = currentSelectedGroup || "";
+
+            filteredDevices = allDevices.filter(d => {
+                let matches = (d.status === 'offline' || d.status === 'missing' || term.length > 0);
+                if (term && !d.searchStr.includes(term)) matches = false;
+                if (grp && d.groupName !== grp) matches = false;
+                if (activeGroupFilterList) {
+                    if (!activeGroupFilterList.includes(d.groupName)) matches = false;
+                }
+                return matches;
+            });
+            renderDetailList(filteredDevices, term);
+        }
+
+        function renderDetailList(data, term = "") {
+            const container = document.getElementById('resultsArea');
+            container.innerHTML = "";
+
+            // Placeholders
+            if (!currentSelectedGroup && term === "" && !activeGroupFilterList) {
+                container.innerHTML = `<div class="placeholder-box"><h3 style="color:#64748b;">Selecciona un centro 😁👍</h3></div>`;
+                return;
+            }
+
+            if (data.length === 0 && !currentSelectedGroup) {
+                container.innerHTML = '<div style="text-align:center; padding:3rem; color:#94a3b8; border: 2px dashed #e2e8f0; border-radius:12px;">✅ No se encontraron registros.</div>';
+                return;
+            }
+
+            // 1. Agrupar SOLO dispositivos reales del CSV
+            groupedResults = {};
+            data.forEach(d => {
+                if (!groupedResults[d.groupName]) groupedResults[d.groupName] = [];
+                groupedResults[d.groupName].push(d);
+            });
+
+            // (SECCIÓN ELIMINADA: Ya no inyectamos filas "fantasmas" o vacantes)
+
+            // 2. Renderizado HTML
+            const htmlParts = [];
+            
+            // Recorremos los grupos que tienen datos o que existen en la estructura global
+            const allGroups = new Set([...Object.keys(groupedResults), ...Object.keys(globalGroupsStats)]);
+            
+            Array.from(allGroups).sort().forEach(groupName => {
+                // Filtros de visualización
+                let isAllowed = true;
+                if (currentSelectedGroup && currentSelectedGroup !== groupName) isAllowed = false;
+                if (activeGroupFilterList && !activeGroupFilterList.includes(groupName)) isAllowed = false;
+                if (term !== "" && !groupName.toLowerCase().includes(term)) isAllowed = false;
+
+                if (!isAllowed) return;
+
+                const devices = groupedResults[groupName] || [];
+                
+                // Si no hay dispositivos y tampoco es un grupo fantasma con target, lo saltamos
+                // (Pero si es un grupo fantasma con 0 dispositivos, queremos ver la cabecera vacía)
+                if (devices.length === 0 && !globalGroupsStats[groupName]) return;
+
+                // Ordenar: Offline primero, luego Online (Ya no hay vacantes)
+                devices.sort((a, b) => {
+                    const score = (s) => (s === 'offline' ? 1 : 0);
+                    return score(b.status) - score(a.status);
+                });
+
+                // Generar filas reales
+                let rowsHtml = "";
+                rowsHtml = devices.map(dev => {
+                    // Badge simple solo para Offline u Online
+                    let badge = (dev.status === 'offline') 
+                        ? `<span style="color:#dc2626; font-weight:700; background:#fef2f2; padding:2px 6px; border-radius:4px; border:1px solid #fecaca;">🔴 +${dev.diffDays}d</span>` 
+                        : `<span style="color:#059669; font-weight:700;">🟢 OK</span>`;
+
+                    return `<tr style="border-bottom:1px solid #f1f5f9; font-size:0.85rem;">
+                        <td style="padding:10px; font-weight:600;">${dev["Username"] || "Desconocido"}</td>
+                        <td style="padding:10px; color:#475569;">${dev["Device Model"] || "-"}</td>
+                        <td style="padding:10px;">${badge}</td>
+                    </tr>`;
+                }).join('');
+
+                if (rowsHtml === "") {
+                    rowsHtml = `<tr><td colspan="3" style="padding:15px; text-align:center; color:#94a3b8; font-style:italic;">No hay dispositivos registrados en reporte.</td></tr>`;
+                }
+
+                // Datos para la cabecera (Header)
+                const stats = globalGroupsStats[groupName] || { offline: 0, difference: 0, missing: 0 };
+                const offCount = stats.offline;
+                
+                // Badge de diferencia (+Sobra / -Falta)
+                let diffBadge = "";
+                if (stats.difference > 0) {
+                    diffBadge = `<span style="background:#dbeafe; color:#1e40af; border:1px solid #93c5fd; padding:2px 6px; border-radius:4px; font-size:0.65rem; font-weight:700; margin-left:5px;">+${stats.difference} SOBRA</span>`;
+                } else if (stats.difference < 0) {
+                    diffBadge = `<span class="status-badge badge-missing">${Math.abs(stats.difference)} FALTA</span>`;
+                } else {
+                    diffBadge = `<span style="background:#ecfdf5; color:#047857; border:1px solid #6ee7b7; padding:2px 6px; border-radius:4px; font-size:0.65rem; font-weight:700; margin-left:5px;">✔ EXACTO</span>`;
+                }
+
+                const isOpen = currentSelectedGroup ? 'active' : '';
+                const isShow = currentSelectedGroup ? 'show' : '';
+
+                htmlParts.push(`
+                    <div class="group-container">
+                        <div class="group-header ${isOpen}" onclick="toggleAccordion(this, '${groupName}')">
+                            <div style="display:flex; align-items:center;">
+                                <span class="chevron" style="${isOpen ? 'transform:rotate(90deg)' : ''}">▶</span>
+                                <span style="font-weight:700;">${groupName}</span>
+                                <span style="font-size:0.75rem; color:#64748b; margin-left:8px;">(${devices.length} encontrados)</span>
+                            </div>
+                            <div>
+                                ${offCount > 0 ? `<span class="status-badge badge-offline">${offCount} OFF</span>` : ''}
+                                ${diffBadge}
+                            </div>
+                        </div>
+                        <div class="group-content ${isShow}">
+                            <table style="width:100%;">
+                                <thead style="background:#f8fafc; border-bottom:1px solid #e2e8f0;">
+                                    <tr><th style="padding:10px; text-align:left; font-size:0.7rem;">USUARIO</th><th style="padding:10px; text-align:left; font-size:0.7rem;">MODELO</th><th style="padding:10px; text-align:left; font-size:0.7rem;">ESTADO</th></tr>
+                                </thead>
+                                <tbody>${rowsHtml}</tbody>
+                            </table>
+                        </div>
+                    </div>`);
+            });
+            
+            if (htmlParts.length === 0) {
+                 container.innerHTML = '<div style="text-align:center; padding:3rem; color:#94a3b8; border: 2px dashed #e2e8f0; border-radius:12px;">✅ No se encontraron registros.</div>';
+            } else {
+                container.innerHTML = htmlParts.join('');
+            }
+        }
+
+        function toggleAccordion(header, groupName) {
+            const contentDiv = header.nextElementSibling;
+            const isActive = header.classList.contains('active');
+
+            // Solo renderizamos si está vacío para ahorrar memoria
+            if (!isActive && contentDiv.querySelector('tbody').innerHTML.trim() === "") {
+                let devices = groupedResults[groupName] || [];
+
+                // Ordenar: Offline > Online
+                devices.sort((a, b) => {
+                    const score = (s) => (s === 'offline' ? 1 : 0);
+                    return score(b.status) - score(a.status);
+                });
+
+                let rows = "";
+                if (devices.length === 0) {
+                    rows = `<tr><td colspan="3" style="padding:15px; text-align:center; color:#94a3b8; font-style:italic;">No hay dispositivos registrados en reporte.</td></tr>`;
+                } else {
+                    rows = devices.map(dev => {
+                        let badge = (dev.status === 'offline') 
+                            ? `<span style="color:#dc2626; font-weight:700; background:#fef2f2; padding:2px 6px; border-radius:4px; border:1px solid #fecaca;">🔴 +${dev.diffDays}d</span>` 
+                            : `<span style="color:#059669; font-weight:700;">🟢 OK</span>`;
+
+                        return `<tr style="border-bottom:1px solid #f1f5f9; font-size:0.85rem;">
+                            <td style="padding:10px; font-weight:600;">${dev["Username"] || "Desconocido"}</td>
+                            <td style="padding:10px; color:#475569;">${dev["Device Model"] || "-"}</td>
+                            <td style="padding:10px;">${badge}</td>
+                        </tr>`;
+                    }).join('');
+                }
+                
+                const tbody = contentDiv.querySelector('tbody');
+                if(tbody) tbody.innerHTML = rows;
+            }
+
+            header.classList.toggle('active');
+            contentDiv.classList.toggle('show');
+            const chevron = header.querySelector('.chevron');
+            if (chevron) chevron.style.transform = isActive ? 'rotate(0deg)' : 'rotate(90deg)';
+        }
+
+        // --- FUNCIÓN EXPORTAR A EXCEL (CSV) ---
+        function exportToCSV() {
+            if (filteredDevices.length === 0 && !currentSelectedGroup) {
+                alert("No hay datos en pantalla para exportar.");
+                return;
+            }
+
+            // Determinar qué datos exportar (los filtrados o todos si no hay filtro activo pero hay datos)
+            const dataToExport = filteredDevices.length > 0 ? filteredDevices : allDevices;
+
+            if (dataToExport.length === 0) {
+                alert("La lista está vacía.");
+                return;
+            }
+
+            // 1. Crear el contenido del CSV con BOM para que Excel lea bien los acentos
+            let csvContent = "\uFEFF"; 
+            
+            // 2. Encabezados
+            csvContent += "Centro/Grupo,Usuario,Modelo,Estado,Días Inactivo,Última Vez Visto\n";
+
+            // 3. Recorrer datos
+            dataToExport.forEach(dev => {
+                // Limpiar datos para evitar errores con comas en los nombres
+                const group = (dev.groupName || "").replace(/,/g, " ");
+                const user = (dev.Username || "").replace(/,/g, " ");
+                const model = (dev["Device Model"] || "").replace(/,/g, " ");
+                const lastSeen = (dev["Last Seen"] || "").replace(/,/g, " ");
+                
+                let statusText = "OK";
+                if(dev.status === 'offline') statusText = "OFFLINE (+7 dias)";
+                if(dev.status === 'missing') statusText = "FALTANTE";
+
+                // Construir la fila
+                csvContent += `${group},${user},${model},${statusText},${dev.diffDays},${lastSeen}\n`;
+            });
+
+            // 4. Crear enlace de descarga
+            const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement("a");
+            
+            const fecha = new Date().toISOString().slice(0,10);
+            link.setAttribute("href", url);
+            link.setAttribute("download", `Auditoria_Equipos_${fecha}.csv`);
+            link.style.visibility = 'hidden';
+            
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+
+        // --- FUNCIÓN EXPORTAR A PDF (Corregida) ---
+        function exportToPDF() {
+            // Verificar si hay datos agrupados para imprimir
+            const groups = Object.keys(groupedResults);
+            if (groups.length === 0) {
+                alert("No hay datos agrupados para exportar en el PDF.");
+                return;
+            }
+
+            // Asegurarnos que jsPDF está cargado
+            if (!window.jspdf) {
+                alert("Error: Librería PDF no cargada. Revisa el paso 1.");
+                return;
+            }
+
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF();
+
+            // --- TÍTULO ---
+            doc.setFontSize(16);
+            doc.setTextColor(15, 23, 42); 
+            doc.text("Reporte de Auditoría de Equipos", 14, 20);
+            
+            doc.setFontSize(10);
+            doc.setTextColor(100);
+            doc.text(`Fecha: ${new Date().toLocaleDateString()} - Hora: ${new Date().toLocaleTimeString()}`, 14, 26);
+            
+            if(currentFilterTitle) {
+                doc.text(`Filtro: ${currentFilterTitle}`, 14, 32);
+            }
+
+            // --- PREPARAR DATOS PARA LA TABLA ---
+            let tableBody = [];
+            const sortedGroups = groups.sort();
+
+            sortedGroups.forEach(groupName => {
+                // Aplicar filtros actuales
+                if(currentSelectedGroup && currentSelectedGroup !== groupName) return;
+                if(activeGroupFilterList && !activeGroupFilterList.includes(groupName)) return;
+
+                const devices = groupedResults[groupName];
+                if(!devices || devices.length === 0) return;
+
+                // Fila de Encabezado de Grupo (Gris)
+                tableBody.push([{ 
+                    content: `${groupName} (${devices.length} disp.)`, 
+                    colSpan: 3, 
+                    styles: { 
+                        fillColor: [226, 232, 240], 
+                        textColor: [51, 65, 85],     
+                        fontStyle: 'bold',
+                        halign: 'left'
+                    } 
+                }]);
+
+                // Filas de dispositivos
+                devices.forEach(dev => {
+                    let statusText = "OK";
+                    if (dev.status === 'offline') statusText = `+${dev.diffDays}d`;
+                    else if (dev.status === 'missing') statusText = "MISSING";
+
+                    tableBody.push([
+                        dev["Username"],
+                        dev["Device Model"] || "-",
+                        statusText 
+                    ]);
+                });
+            });
+
+            // --- GENERAR TABLA CON AUTOTABLE ---
+            doc.autoTable({
+                startY: 38,
+                head: [['USUARIO', 'MODELO', 'ESTADO']],
+                body: tableBody,
+                theme: 'grid', 
+                styles: {
+                    fontSize: 9,
+                    cellPadding: 4,
+                    lineColor: [200, 200, 200],
+                    lineWidth: 0.1,
+                },
+                headStyles: {
+                    fillColor: [255, 255, 255],
+                    textColor: [15, 23, 42],
+                    fontStyle: 'bold',
+                    lineWidth: { bottom: 0.5, top: 0, left:0, right:0 },
+                    lineColor: [15, 23, 42]
+                },
+                columnStyles: {
+                    0: { cellWidth: 'auto' }, // Usuario
+                    1: { cellWidth: 50 },     // Modelo
+                    2: { cellWidth: 25, halign: 'center', fontStyle:'bold' } // Estado
+                },
+                
+                // Colorear celdas de estado (Rojo/Verde)
+                didParseCell: function(data) {
+                    if (data.section === 'body' && data.column.index === 2) {
+                        const text = data.cell.raw;
+                        if (text.includes('+') || text.includes('MISSING')) {
+                            data.cell.styles.textColor = [220, 38, 38]; // Rojo
+                        } else {
+                            data.cell.styles.textColor = [5, 150, 105]; // Verde
+                        }
+                    }
+                }
+            });
+
+            const fecha = new Date().toISOString().slice(0,10);
+            doc.save(`Auditoria_PDF_${fecha}.pdf`);
+        }
+        
+    </script>
+</body>
+</html>
